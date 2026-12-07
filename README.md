@@ -30,10 +30,10 @@ theme, and alerts through [ntfy](https://ntfy.sh).
   - **Cart + confirm the order**: the cart and checkout are verified (only this product, delivery,
     pickup point, card, fees, total), then a **Place order** push opens a private page where one tap
     places the order.
-- **Passive monitoring.** Instead of every ~30 seconds, an armed product can be checked every 1 to 12 hours and still
-  be added to your cart, with a push, when it reaches your price. Explore cards have an **Auto-buy** button for this.
-- **Wishlist.** Products that are not armed are checked every six hours and only alert, so you know the real
-  price before a campaign. **Arm all** turns the whole list on when the campaign starts.
+- **One status per product:** **Buy · campaign** (checked about every 30 seconds), **Buy** every 1 to 12 hours
+  (passive monitoring that still adds to your cart, with a push, at your price), **Wishlist** (every six hours, alert
+  only, so you know the real price before a campaign) or **Paused**. Explore cards have an **Auto-buy** button, and
+  **Buy all** switches the whole list on when a campaign starts.
 - **Resealed offers.** eMAG's *Resigilate* offers are read from the product page and alerted with their
   own price limit.
 - **Price history** for every product and seller, kept in a local SQLite file.
@@ -46,7 +46,7 @@ Buying on someone's behalf has to fail safely. Pândar:
 
 - **never solves a CAPTCHA.** A challenge pauses every request and sends you a link to the private
   browser page, where you solve it yourself;
-- uses **one browser, one request at a time**, at human pace (an armed product every ~30 seconds,
+- uses **one browser, one request at a time**, at human pace (a campaign product every ~30 seconds,
   category pages hourly);
 - checks the price, seller, stock and condition **again on the product page before every click**, and
   the cart and checkout before every order;
@@ -88,7 +88,7 @@ history and auto-buy entries from a temporary folder; it contacts nothing.
 - `pandar-browser` owns the only browser. It runs headed Chromium with a persistent profile in a
   locked-down container, published on loopback only. Everything else asks it for pages and buying
   steps over a small authenticated API.
-- `pandar hourly-scan` (a systemd timer) scans categories; `pandar sprint` checks armed and wishlist
+- `pandar hourly-scan` (a systemd timer) scans categories; `pandar sprint` checks Auto-buy and wishlist
   products.
 - `pandar-web` serves the phone app and edits your private settings files.
 - `pandar-relay` and `pandar-recovery` send "the browser needs you" alerts and resume scans after you
@@ -149,7 +149,7 @@ The command line covers the same ground for scripting:
 ```sh
 uv run pandar scan --watch-id my-watch --dry-run          # one scan, no alerts
 uv run pandar history --product-url https://www.emag.ro/…/pd/CODE/
-uv run pandar sprint --once                                # one pass over armed products, no actions
+uv run pandar sprint --once                                # one pass over Auto-buy products, no actions
 uv run pandar test-notification
 ```
 

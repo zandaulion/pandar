@@ -33,7 +33,7 @@ challenge, never retries through one and never switches to another browser or ro
   title changed, when it was never checked, or every six hours. Product pages are judged by their structured
   data: new, in stock, in RON, an allowed seller, within budget and matching the watch's filters. An alert is
   sent once per offer and again only at a lower price.
-- **Armed products** (`pandar sprint`, a long-running service) are read about every 30 seconds (±20%) while
+- **Armed products** (`pandar sprint`, a long-running service; the app's *Buy* statuses) are read about every 30 seconds (±20%) while
   their arming window is open, or every `interval_minutes` (60 to 1440) when they have a slow pace; a slow-paced
   product goes through the same checks and actions. Products outside their window, or not armed, are read every
   `buy.slow_check_hours` (default 6) when `slow_check` is on, and only alert. Slow-paced and wishlist products are

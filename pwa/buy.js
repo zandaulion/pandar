@@ -16,13 +16,22 @@ export function installBuying({getJSON, onUnauthorized, onChange = () => {}}) {
   // Form times are Romanian wall-clock times without an offset.
   const wall = value => value ? value.replace('T', ' ').slice(0, 16) : '';
   function status(message) { $('buy-status').textContent = message; $('buy-status').hidden = !message; }
+  // One status per product, mapped onto the stored enabled / interval_minutes / slow_check fields.
+  const statusOf = t => !t.enabled ? (t.slow_check ? 'wishlist' : 'paused') : t.interval_minutes ? String(t.interval_minutes) : 'fast';
+  const statusFields = (status, slow) => status === 'wishlist' ? {enabled: false, slow_check: true}
+    : status === 'paused' ? {enabled: false, slow_check: false}
+    : {enabled: true, slow_check: slow ?? true, interval_minutes: status === 'fast' ? null : Number(status)};
+  const statusHelp = {fast: 'Checked about every 30 seconds while the window is open. For campaigns.',
+    wishlist: 'Checked every 6 hours. Records prices and alerts you at your price; never adds to the cart.',
+    paused: 'Not checked. Keeps your settings and price history.'};
   function stateOf(t) {
     if (data.paused) return ['All paused', ''];
     if (!t.enabled) return [t.slow_check ? 'Wishlist' : 'Paused', ''];
     if (t.phase === 'scheduled') return [`Starts ${wall(t.armed_from)}`, ''];
     if (t.phase === 'ended') return ['Ended', ''];
     const r = latest(t);
-    return r && r.price != null && r.price <= t.max_price_ron ? ['✓ At your price', 'solid'] : ['Armed', 'good'];
+    if (r && r.price != null && r.price <= t.max_price_ron) return ['✓ At your price', 'solid'];
+    return [t.interval_minutes ? 'Buying · passive' : 'Buying · campaign', 'good'];
   }
   function lastCheck(t) {
     const s = data.status;
@@ -33,7 +42,7 @@ export function installBuying({getJSON, onUnauthorized, onChange = () => {}}) {
     return `Last check ${when(s.updated)}: ${price}${outcomes[result.outcome] || result.outcome}${resealed ? ' · ' + resealed : ''}`;
   }
   function latest(t) {
-    // The newest reading: the fast check while armed, the wishlist check otherwise.
+    // The newest reading: the campaign check while buying fast, the slow check otherwise.
     const fast = isFast(t) ? data.status?.results?.find(r => r.target === t.id) : null;
     return fast || t.last_slow_check || null;
   }
@@ -51,7 +60,7 @@ export function installBuying({getJSON, onUnauthorized, onChange = () => {}}) {
   const paceName = minutes => ({60: 'every hour', 180: 'every 3 hours', 360: 'every 6 hours', 720: 'every 12 hours'}[minutes] || `every ${Math.round(minutes / 60)} hours`);
   function slowLine(t) {
     const passive = t.armed_now && t.enabled && t.interval_minutes;
-    if (!passive && !t.slow_check) return 'Not checked while unarmed.';
+    if (!passive && !t.slow_check) return 'Not checked.';
     const s = t.last_slow_check;
     const next = t.next_slow_check ? ` · next check ${when(t.next_slow_check)}` : '';
     const what = passive ? `Checked ${paceName(t.interval_minutes)}` : 'Wishlist check';
@@ -76,7 +85,7 @@ export function installBuying({getJSON, onUnauthorized, onChange = () => {}}) {
     const fresh = s && Date.now() - new Date(s.updated) < 5 * 60 * 1000;
     const pulse = !s ? 'No report from the checker yet.' : s.waiting_for_browser ? 'Waiting for you to check access in the private browser.'
       : !fresh ? `The checker last reported ${when(s.updated)}. Check Monitor health.`
-      : `${armedCount} armed · checked about every ${data.interval_seconds} s · last report ${when(s.updated)}`;
+      : `${armedCount} buying · last report ${when(s.updated)}`;
     $('buy-state').innerHTML = `<div class="buy-pulse ${data.paused ? 'off' : ''}"><strong>${data.paused ? 'Buying is paused' : 'Buying is on'}</strong><span>${esc(pulse)}</span></div>` +
       `<button id="toggle-pause" class="${data.paused ? 'primary' : 'danger'}" ${pending ? 'disabled' : ''}>${data.paused ? 'Resume buying' : 'Pause all buying'}</button>`;
     $('buy-list').innerHTML = (data.problems.length ? `<p class="warning">${esc(data.problems.join(' '))}</p>` : '') + data.targets.map(t => {
@@ -84,15 +93,15 @@ export function installBuying({getJSON, onUnauthorized, onChange = () => {}}) {
       const window = [t.armed_from && `from ${wall(t.armed_from)}`, t.armed_until && `until ${wall(t.armed_until)}`].filter(Boolean).join(' ');
       const resealed = t.resealed ? ` · resealed up to ${amount(t.resealed_max_price_ron ?? t.max_price_ron)} RON` : '';
       return `<article class="scan-card category-card"><div class="category-card-top"><h3>${esc(t.label)}</h3><span class="badge ${tone}">${esc(label)}</span></div>` +
-        `<p class="category-budget">${esc(modes[t.mode])} · new up to ${amount(t.max_price_ron)} RON${resealed} · ${t.interval_minutes ? esc(paceName(t.interval_minutes)) : 'every ~30 s'}</p>` +
+        `<p class="category-budget">${t.enabled ? `${esc(modes[t.mode])} · ${t.interval_minutes ? esc(paceName(t.interval_minutes)) : 'every ~30 s'}` : 'Alert only'} · new up to ${amount(t.max_price_ron)} RON${resealed}</p>` +
         `<p>${t.emag_only ? 'Sold by eMAG' : 'Any seller'}${window ? ' · ' + esc(window) : ''}</p>` +
         priceBlock(t) +
         `<p class="muted">${esc(isFast(t) ? lastCheck(t) : slowLine(t))}</p>` +
         `<div class="category-links"><p><a href="${esc(t.product_url)}" target="_blank" rel="noopener noreferrer">Open on eMAG ↗</a></p></div>` +
         `<div class="category-actions"><button data-buy-edit="${esc(t.id)}" ${pending ? 'disabled' : ''}>Edit</button>` +
-        `<button data-buy-toggle="${esc(t.id)}" ${pending ? 'disabled' : ''}>${t.enabled ? 'Pause' : 'Arm'}</button>` +
+        `<button data-buy-toggle="${esc(t.id)}" ${pending ? 'disabled' : ''}>${t.enabled ? 'Stop buying' : 'Buy'}</button>` +
         `<button class="remove-link" data-buy-remove="${esc(t.id)}" ${pending ? 'disabled' : ''}>Remove</button></div></article>`;
-    }).join('') || '<p class="empty">Nothing armed. Add a product and the price you’d pay.</p>';
+    }).join('') || '<p class="empty">Nothing here yet. Add a product and the price you’d pay, or use Auto-buy on an Explore card.</p>';
     // The page's CSP blocks inline style attributes; widths are set through the DOM instead.
     $('buy-list').querySelectorAll('[data-fill]').forEach(bar => { bar.style.width = bar.dataset.fill + '%'; });
     const c = data.checkout;
@@ -148,9 +157,9 @@ export function installBuying({getJSON, onUnauthorized, onChange = () => {}}) {
     $('buy-resealed-price').value = target?.resealed_max_price_ron ?? '';
     $('buy-from').value = target?.armed_from?.slice(0, 16) || '';
     $('buy-until').value = target?.armed_until?.slice(0, 16) || '';
-    $('buy-enabled').checked = target?.enabled ?? true;
-    $('buy-slow').checked = target?.slow_check ?? true;
-    $('buy-interval').value = String(target ? target.interval_minutes ?? '' : suggestion ? 60 : '');
+    editing.slow = target?.slow_check;
+    $('buy-run').value = target ? statusOf(target) : suggestion ? '60' : 'fast';
+    statusChanged();
     if (suggestion && !target) {
       $('buy-name').value = suggestion.label;
       $('buy-url').value = suggestion.product_url;
@@ -165,6 +174,15 @@ export function installBuying({getJSON, onUnauthorized, onChange = () => {}}) {
   for (const id of ['close-buy', 'cancel-buy']) $(id).addEventListener('click', () => $('buy-dialog').close());
   for (const id of ['close-checkout', 'cancel-checkout']) $(id).addEventListener('click', () => $('checkout-dialog').close());
   for (const id of ['buy-dialog', 'checkout-dialog']) $(id).addEventListener('cancel', event => { if (pending) event.preventDefault(); });
+  function statusChanged() {
+    const status = $('buy-run').value;
+    const buying = !['wishlist', 'paused'].includes(status);
+    $('buy-mode-field').hidden = !buying;
+    $('buy-window-field').hidden = !buying;
+    $('buy-run-help').textContent = statusHelp[status]
+      || `Checked ${paceName(Number(status))}: passive monitoring that still acts at your price.`;
+  }
+  $('buy-run').addEventListener('change', statusChanged);
   $('buy-resealed').addEventListener('change', () => { $('buy-resealed-field').hidden = !$('buy-resealed').checked; });
   $('buy-form').addEventListener('submit', async event => {
     event.preventDefault();
@@ -174,8 +192,7 @@ export function installBuying({getJSON, onUnauthorized, onChange = () => {}}) {
     const changes = {label: $('buy-name').value.trim(), product_url: $('buy-url').value.trim(), mode: $('buy-mode').value,
       max_price_ron: Number($('buy-price').value), emag_only: $('buy-emag').checked, resealed: $('buy-resealed').checked,
       resealed_max_price_ron: $('buy-resealed').checked && $('buy-resealed-price').value !== '' ? Number($('buy-resealed-price').value) : null,
-      armed_from: $('buy-from').value, armed_until: $('buy-until').value, enabled: $('buy-enabled').checked,
-      slow_check: $('buy-slow').checked, interval_minutes: $('buy-interval').value === '' ? null : Number($('buy-interval').value)};
+      armed_from: $('buy-from').value, armed_until: $('buy-until').value, ...statusFields($('buy-run').value, editing.slow)};
     try {
       await mutate('/api/buy/targets' + (editing.id ? '/' + encodeURIComponent(editing.id) : ''), changes);
       $('buy-dialog').close();
@@ -219,9 +236,9 @@ export function installBuying({getJSON, onUnauthorized, onChange = () => {}}) {
     if (!button || !data || pending) return;
     if (button.id === 'arm-all' || button.id === 'disarm-all') {
       const arm = button.id === 'arm-all';
-      if (arm && !confirm('Arm every product? Each is then checked about every 30 seconds and acts in its own mode within its time window.')) return;
+      if (arm && !confirm('Start buying every product? Each acts in its own mode at its own pace (campaign products about every 30 seconds), within its time window.')) return;
       setPending(true);
-      try { await mutate('/api/buy/settings', {all_enabled: arm}); status(arm ? 'All products armed.' : 'All products disarmed. Wishlist checks continue.'); }
+      try { await mutate('/api/buy/settings', {all_enabled: arm}); status(arm ? 'All products are buying.' : 'All products are on the wishlist.'); }
       catch (error) { status(error.message); } finally { setPending(false); }
       return;
     }
@@ -241,7 +258,7 @@ export function installBuying({getJSON, onUnauthorized, onChange = () => {}}) {
     try {
       if (button.dataset.buyRemove) await mutate('/api/buy/targets/' + encodeURIComponent(id), {}, 'DELETE');
       else await mutate('/api/buy/targets/' + encodeURIComponent(id), {enabled: !target.enabled});
-      status(button.dataset.buyRemove ? 'Product removed.' : target.enabled ? 'Product paused.' : 'Product armed.');
+      status(button.dataset.buyRemove ? 'Product removed.' : target.enabled ? (target.slow_check ? 'Moved to the wishlist.' : 'Paused.') : 'Buying at your price.');
     } catch (error) { status(error.message); } finally { setPending(false); }
   });
   return {refresh, busy: () => pending || $('buy-dialog').open || $('checkout-dialog').open,

@@ -158,7 +158,7 @@ push with a link back to this page.
 Tell the person:
 
 - the two addresses (app and private page) and that both work only with Tailscale on;
-- that scans run hourly and that products can be armed or wishlisted in the **Auto-buy** tab;
+- that scans run hourly and that products can be set to buy or wishlist in the **Auto-buy** tab, or from an Explore card;
 - that buying is **off** until they ask for it (docs/DEPLOY.md, "Buying");
 - how to update: `cd ~/pandar && git pull && docker compose pull && docker compose up -d`.
 

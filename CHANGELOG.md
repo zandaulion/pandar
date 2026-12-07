@@ -13,6 +13,12 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 - An **Auto-buy** button on Explore cards that opens the Auto-buy form pre-filled with the product, add-to-cart mode
   and an hourly pace, or the existing entry when the product is already in Auto-buy.
 
+### Changed
+
+- The Auto-buy form has one **Status** (Buy · campaign, Buy every 1–12 hours, Wishlist, Paused) instead of the Armed,
+  pace and wishlist controls; **Arm all** / **Disarm all** are now **Buy all** / **Wishlist all**. Saved products keep
+  their behaviour.
+
 ## 0.1.0 (2026-12-07)
 
 First public release.

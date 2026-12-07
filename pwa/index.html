@@ -34,7 +34,7 @@
 <div id="category-list" class="scan-grid" aria-live="polite"><p class="empty">Loading your categories…</p></div>
 </section>
 <section id="buy-view" hidden>
-<div class="section-heading"><div><h2>Buy at the right moment</h2><p>Armed products are checked about every 30 seconds. Unarmed ones can wait as a wishlist, checked every few hours.</p></div><div class="buy-heading-actions"><button id="arm-all" disabled>Arm all</button><button id="disarm-all" disabled>Disarm all</button><button id="add-buy" class="primary" disabled>+ Add product</button></div></div>
+<div class="section-heading"><div><h2>Buy at the right moment</h2><p>Buy at your price, checked every ~30 seconds in a campaign or every few hours otherwise, or keep products on a wishlist.</p></div><div class="buy-heading-actions"><button id="arm-all" disabled>Buy all</button><button id="disarm-all" disabled>Wishlist all</button><button id="add-buy" class="primary" disabled>+ Add product</button></div></div>
 <div id="buy-state" class="buy-state" aria-live="polite"></div>
 <p id="buy-status" role="status" class="notice" hidden></p>
 <div id="buy-list" class="scan-grid" aria-live="polite"><p class="empty">Loading auto-buy…</p></div>
@@ -42,7 +42,7 @@
 <section class="scan-card"><div class="category-card-top"><h3>Checkout must match</h3><button id="edit-checkout" disabled>Edit</button></div><div id="checkout-summary"></div><p class="muted">Confirm mode stops and tells you if the checkout page differs from these.</p></section>
 <section class="scan-card"><h3>Recent activity</h3><div id="buy-events"></div></section>
 </div>
-<p class="footnote">Alert sends a push. Cart adds the product to your eMAG cart. Confirm also checks the checkout and sends a “Place order” push that opens your private browser page; nothing is ordered without your tap there. Keep your eMAG cart empty while products are armed.</p>
+<p class="footnote">Alert sends a push. Cart adds the product to your eMAG cart. Confirm also checks the checkout and sends a “Place order” push that opens your private browser page; nothing is ordered without your tap there. Keep your eMAG cart empty while products are buying.</p>
 </section>
 <footer><span>Pândar · collected with patience, compared with care.</span><span id="connection">Connecting…</span></footer>
 </main>
@@ -73,18 +73,18 @@
 <form id="buy-form" class="category-form">
 <label>Name<input id="buy-name" maxlength="80" required placeholder="For example, Dyson V15"></label>
 <label>eMAG product link<input id="buy-url" required spellcheck="false" placeholder="https://www.emag.ro/…/pd/…/"><small>The product page link, containing /pd/.</small></label>
-<label>What to do at your price<select id="buy-mode"><option value="notify">Alert me</option><option value="cart">Add to my cart</option><option value="confirm">Cart + confirm the order</option></select><small>Confirm adds to cart, checks the checkout, then sends you a “Place order” push.</small></label>
+<label>Status<select id="buy-run">
+<optgroup label="Buy at my price"><option value="fast">Buy · campaign (about every 30 seconds)</option><option value="60">Buy · check every hour</option><option value="180">Buy · check every 3 hours</option><option value="360">Buy · check every 6 hours</option><option value="720">Buy · check every 12 hours</option></optgroup>
+<optgroup label="Watch only"><option value="wishlist">Wishlist (every 6 hours, alert only)</option><option value="paused">Paused (not checked)</option></optgroup>
+</select><small id="buy-run-help"></small></label>
+<label id="buy-mode-field">What to do at your price<select id="buy-mode"><option value="notify">Alert me</option><option value="cart">Add to my cart</option><option value="confirm">Cart + confirm the order</option></select><small>Confirm adds to cart, checks the checkout, then sends you a “Place order” push.</small></label>
 <label>Maximum price, new (RON)<input id="buy-price" type="number" min="0.01" max="999999" step="0.01" inputmode="decimal" required><small id="buy-price-hint"></small></label>
-<label>How often to check<select id="buy-interval"><option value="">About every 30 seconds (campaigns)</option><option value="60">Every hour</option><option value="180">Every 3 hours</option><option value="360">Every 6 hours</option><option value="720">Every 12 hours</option></select><small>Hourly or slower is passive monitoring: it still adds to the cart and notifies you at your price.</small></label>
 <label class="check-label"><input id="buy-emag" type="checkbox" checked> Sold by eMAG only</label>
 <label class="check-label"><input id="buy-resealed" type="checkbox"> Also alert for resealed (Resigilate) offers</label>
 <label id="buy-resealed-field" hidden>Maximum price, resealed (RON)<input id="buy-resealed-price" type="number" min="0.01" max="999999" step="0.01" inputmode="decimal"><small>Empty uses the new-price limit. Resealed offers only alert.</small></label>
-<div class="form-grid"><label>From (optional)<input id="buy-from" type="datetime-local"></label><label>Until (optional)<input id="buy-until" type="datetime-local"></label></div>
-<small class="muted">Romanian time. Empty means from now / with no end.</small>
-<label class="check-label"><input id="buy-enabled" type="checkbox" checked> Armed</label>
-<label class="check-label"><input id="buy-slow" type="checkbox" checked> Check every 6 hours while not armed</label>
-<small class="muted">Wishlist mode: records prices and alerts you at your price. It never adds to the cart; that needs Armed.</small>
-<p class="muted">Changing the price or start time re-arms a product that was already added to the cart.</p>
+<div id="buy-window-field"><div class="form-grid"><label>From (optional)<input id="buy-from" type="datetime-local"></label><label>Until (optional)<input id="buy-until" type="datetime-local"></label></div>
+<small class="muted">Romanian time. Empty means from now / with no end. Before and after this window the product is on Wishlist.</small></div>
+<p class="muted">Changing the price or start time lets a product that was already added to the cart be added again.</p>
 <p id="buy-error" role="alert" class="warning" hidden></p>
 <div class="form-actions"><button id="cancel-buy" type="button">Cancel</button><button id="save-buy" class="primary" type="submit">Save product</button></div>
 </form></dialog>

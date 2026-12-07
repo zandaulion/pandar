@@ -134,7 +134,7 @@ This installs and starts:
 | `pandar-relay.service` | Sends "the browser needs you" and recovery pushes |
 | `pandar-recovery.service` | Queues a scan after you pass a challenge |
 | `pandar-hourly.timer` | Category scans at the top of every hour |
-| `pandar-sprint.service` | Armed products every ~30 s, wishlist checks every 6 h |
+| `pandar-sprint.service` | Auto-buy checks (campaign every ~30 s, passive every 1–12 h) and wishlist checks every 6 h |
 | `pandar-web.service` | The phone app on `127.0.0.1:8787` |
 | `pandar-unit-status.service` | Service states for the app's Health tab |
 
@@ -176,7 +176,7 @@ Open the app address on the phone, enter the code and install the app from the b
 2. Set `"purchases_enabled": true` in `handoff.json` and run `deployment/recreate-browser.sh`, then check access
    again.
 3. Try cart mode on a cheap product first, then confirm mode, and keep your eMAG cart empty while products
-   are armed.
+   are buying.
 
 ### Updating
 

@@ -119,7 +119,10 @@ class WishlistWebTests(BuyWebTests):
         self.assertEqual(self.write('POST', '/api/buy/settings', {'all_enabled': True})[0], 200)
         self.assertEqual([t['enabled'] for t in json.loads(self.targets.read_text())['targets']], [True, True])
         self.assertEqual(self.write('POST', '/api/buy/settings', {'all_enabled': False})[0], 200)
-        self.assertEqual([t['enabled'] for t in json.loads(self.targets.read_text())['targets']], [False, False])
+        stored = json.loads(self.targets.read_text())['targets']
+        self.assertEqual([t['enabled'] for t in stored], [False, False])
+        # "Wishlist all" also turns on the 6-hourly checks of a product that had them off.
+        self.assertEqual([t['slow_check'] for t in stored], [True, True])
         self.assertEqual(self.write('POST', '/api/buy/settings', {'all_enabled': 'yes'})[0], 400)
 
 

@@ -192,6 +192,8 @@ class BuyStore:
                     raise TargetError('Arm all must be on or off.')
                 for target in private['targets']:
                     target['enabled'] = changes['all_enabled']
+                    if not changes['all_enabled']:
+                        target['slow_check'] = True  # "Wishlist all": every product keeps its 6-hourly checks.
             if 'paused' in changes:
                 if not isinstance(changes['paused'], bool):
                     raise TargetError('Pause must be on or off.')
