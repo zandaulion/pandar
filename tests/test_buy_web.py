@@ -122,5 +122,19 @@ class WishlistWebTests(BuyWebTests):
         self.assertEqual([t['enabled'] for t in json.loads(self.targets.read_text())['targets']], [False, False])
         self.assertEqual(self.write('POST', '/api/buy/settings', {'all_enabled': 'yes'})[0], 400)
 
+
+class PaceWebTests(BuyWebTests):
+    def test_interval_is_saved_validated_and_scheduled(self):
+        status, _, body = self.write('POST', '/api/buy/targets', {**TARGET, 'armed_from': '', 'armed_until': '', 'interval_minutes': 60})
+        self.assertEqual(status, 201, body)
+        stored = json.loads(self.targets.read_text())['targets'][0]
+        self.assertEqual(stored['interval_minutes'], 60)
+        shown = json.loads(body)['targets'][0]
+        self.assertEqual(shown['interval_minutes'], 60)
+        self.assertIsNotNone(shown['next_slow_check'])
+        self.assertEqual(self.write('POST', f"/api/buy/targets/{stored['id']}", {'interval_minutes': ''})[0], 200)
+        self.assertNotIn('interval_minutes', json.loads(self.targets.read_text())['targets'][0])
+        self.assertEqual(self.write('POST', f"/api/buy/targets/{stored['id']}", {'interval_minutes': 5})[0], 400)
+
 if __name__ == '__main__':
     unittest.main()

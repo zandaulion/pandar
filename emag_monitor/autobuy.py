@@ -61,6 +61,9 @@ def validate(target, zone):
         raise TargetError(f'{ident}: quantity must be 1.')
     if target.get('mode', 'notify') not in MODES:
         raise TargetError(f'{ident}: mode must be one of {", ".join(MODES)}.')
+    interval = target.get('interval_minutes')
+    if interval is not None and (isinstance(interval, bool) or not isinstance(interval, int) or not 60 <= interval <= 1440):
+        raise TargetError(f'{ident}: interval_minutes must be between 60 and 1440, or empty for about every 30 seconds.')
     slow = target.get('slow_check', False)
     if not isinstance(slow, bool):
         raise TargetError(f'{ident}: slow_check must be true or false.')
@@ -77,7 +80,7 @@ def validate(target, zone):
             'product_id': product_identity(url), 'max_price_ron': float(price), 'allowed_sellers': sellers,
             'mode': target.get('mode', 'notify'), 'enabled': target.get('enabled', True) is True,
             'armed_from': start, 'armed_until': end, 'resealed': resealed, 'resealed_max_price_ron': float(resealed_limit),
-            'slow_check': slow}
+            'slow_check': slow, 'interval_minutes': interval}
 
 
 def private_file(config):
@@ -299,15 +302,27 @@ def sprint_once(config, db, targets, *, fetch, parse, cart, notify, live, now=No
     return results
 
 
+def fast(target, now):
+    """Armed and without a slow pace: checked about every 30 seconds."""
+    return armed(target, now) and not target.get('interval_minutes')
+
+
 def slow_due(db, targets, now, hours):
-    """Unarmed wishlist products whose slow check is due, oldest first."""
+    """Products on a slow pace whose check is due, oldest first: armed ones with interval_minutes act at
+    your price; unarmed wishlist ones only alert."""
     due = []
     for target in targets:
-        if not target['slow_check'] or armed(target, now):
+        if armed(target, now):
+            if not target.get('interval_minutes'):
+                continue
+            interval = timedelta(minutes=target['interval_minutes'])
+        elif target['slow_check']:
+            interval = timedelta(hours=hours)
+        else:
             continue
         row = db.execute('SELECT checked FROM buy_checks WHERE target_id=?', (target['id'],)).fetchone()
         last = datetime.fromisoformat(row[0]) if row else None
-        if last is None or last <= now - timedelta(hours=hours):
+        if last is None or last <= now - interval:
             due.append((last or datetime.min.replace(tzinfo=timezone.utc), target))
     return [target for _, target in sorted(due, key=lambda item: item[0])]
 
@@ -344,6 +359,12 @@ def slow_once(config, db, target, *, fetch, parse, notify, live, now=None):
             'resealed': [{'price': o['price'], 'grade': o['grade']} for o in resealed]}
 
 
+def remember_check(db, result, now):
+    db.execute('INSERT OR REPLACE INTO buy_checks VALUES (?,?,?,?,?)',
+               (result['target'], now.isoformat(), result['outcome'], result.get('price'), json.dumps(result.get('resealed', []))))
+    db.commit()
+
+
 def write_status(config, payload):
     """Last pass per target, for the dashboard. Best effort: never stops the loop."""
     path = settings(config)['status_file']
@@ -365,7 +386,7 @@ def run_sprint(config_path, db, *, load_config, fetch, parse, ready, cart, notif
         options = settings(config)
         now = datetime.now(timezone.utc)
         everything = load_targets(config)
-        targets = [t for t in everything if armed(t, now)]
+        targets = [t for t in everything if fast(t, now)]
         slow = slow_due(db, everything, now, options['slow_check_hours'])
         if not targets and not slow:
             write_status(config, {'armed': 0, 'paused': bool(private_file(config).get('paused')), 'results': []})
@@ -389,8 +410,15 @@ def run_sprint(config_path, db, *, load_config, fetch, parse, ready, cart, notif
         try:
             results = sprint_once(config, db, targets, fetch=fetch, parse=parse, cart=cart, notify=notify, live=live,
                                   prepare=prepare, confirm_origin=confirm_origin) if targets else []
-            # At most one wishlist product per pass keeps slow checks spread out.
-            checked = slow_once(config, db, slow[0], fetch=fetch, parse=parse, notify=notify, live=live) if slow else None
+            # At most one slow-paced product per pass keeps those checks spread out.
+            checked = None
+            if slow and armed(slow[0], now):
+                # Passive monitoring: the same checks and actions as the fast pace, just rarely.
+                checked = sprint_once(config, db, slow[0:1], fetch=fetch, parse=parse, cart=cart, notify=notify, live=live,
+                                      prepare=prepare, confirm_origin=confirm_origin, now=now)[0]
+                remember_check(db, checked, now)
+            elif slow:
+                checked = slow_once(config, db, slow[0], fetch=fetch, parse=parse, notify=notify, live=live)
             retry_delay = 30
             print(json.dumps({'event': 'sprint', 'armed': len(targets), 'results': results, 'slow': checked}, ensure_ascii=False), flush=True)
             write_status(config, {'armed': len(targets), 'paused': False, 'results': results})

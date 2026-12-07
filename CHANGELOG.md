@@ -8,6 +8,10 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
 
 - Hide individual products from Explore, with Undo and a **Show hidden** filter. Hidden products are stored on
   the server, so every invited device sees the same list; scans and alerts are not affected.
+- A check pace per Auto-buy product: about every 30 seconds for campaigns, or every 1, 3, 6 or 12 hours for passive
+  monitoring that still adds to the cart (or prepares the order) and notifies at your price.
+- An **Auto-buy** button on Explore cards that opens the Auto-buy form pre-filled with the product, add-to-cart mode
+  and an hourly pace, or the existing entry when the product is already in Auto-buy.
 
 ## 0.1.0 (2026-12-07)
 

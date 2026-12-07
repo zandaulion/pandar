@@ -19,7 +19,7 @@ class BuyConflict(TargetError):
 
 
 TARGET_FIELDS = {'label', 'product_url', 'mode', 'max_price_ron', 'emag_only', 'resealed', 'resealed_max_price_ron',
-                 'armed_from', 'armed_until', 'enabled', 'slow_check'}
+                 'armed_from', 'armed_until', 'enabled', 'slow_check', 'interval_minutes'}
 CHECKOUT_FIELDS = {'shipping_method', 'pickup_point', 'payment_method', 'card_last4', 'max_extra_ron'}
 
 
@@ -50,6 +50,11 @@ def edited(existing, changes):
             target[key] = changes[key]
     if not isinstance(target.get('enabled', True), bool):
         raise TargetError('Enabled must be on or off.')
+    if 'interval_minutes' in changes:
+        if changes['interval_minutes'] in (None, ''):
+            target.pop('interval_minutes', None)
+        else:
+            target['interval_minutes'] = changes['interval_minutes']
     if 'resealed_max_price_ron' in changes:
         if changes['resealed_max_price_ron'] in (None, ''):
             target.pop('resealed_max_price_ron', None)
@@ -71,7 +76,10 @@ def edited(existing, changes):
 
 def public(target, zone, now, slow=None, hours=6):
     checked = validate(target, zone)
-    waiting = checked['slow_check'] and not armed(checked, now)
+    is_armed = armed(checked, now)
+    # Slow-paced: armed with an interval (acts at your price) or an unarmed wishlist product (alerts only).
+    pace = timedelta(minutes=checked['interval_minutes']) if is_armed and checked['interval_minutes'] else \
+        timedelta(hours=hours) if not is_armed and checked['slow_check'] else None
     return {'id': target['id'], 'label': checked['label'], 'product_url': checked['product_url'], 'product_id': checked['product_id'],
             'mode': checked['mode'], 'max_price_ron': checked['max_price_ron'], 'emag_only': checked['allowed_sellers'] == ['eMAG'],
             'allowed_sellers': checked['allowed_sellers'], 'resealed': checked['resealed'],
@@ -80,8 +88,9 @@ def public(target, zone, now, slow=None, hours=6):
             'phase': 'scheduled' if checked['armed_from'] and now < checked['armed_from']
                      else 'ended' if checked['armed_until'] and now > checked['armed_until'] else 'open',
             'slow_check': checked['slow_check'], 'last_slow_check': slow,
-            'next_slow_check': (max(now, datetime.fromisoformat(slow['checked']) + timedelta(hours=hours)).isoformat()
-                                if slow else now.isoformat()) if waiting else None}
+            'interval_minutes': checked['interval_minutes'],
+            'next_slow_check': (max(now, datetime.fromisoformat(slow['checked']) + pace).isoformat()
+                                if slow else now.isoformat()) if pace else None}
 
 
 class BuyStore:

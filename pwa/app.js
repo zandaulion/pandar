@@ -47,7 +47,7 @@ function renderProducts() {
     const isHidden = hiddenIds.has(p.product_id);
     const listing = p.source === 'listing';
     const url = externalURL(p.url);
-    return `<article class="product${isHidden ? ' is-hidden' : ''}"><div class="product-top"><span class="product-symbol" aria-hidden="true">${p.watches.some(w => /dyson/.test(w)) ? '⌁' : p.watches.some(w => /mini/.test(w)) ? '▤' : '↘'}</span><button class="bookmark ${saved ? 'saved' : ''}" data-save="${esc(p.product_id)}" aria-label="${saved ? 'Remove from' : 'Add to'} shortlist: ${esc(p.name)}" aria-pressed="${saved}">${saved ? '★' : '☆'}</button></div><div class="product-body"><div class="category-label">${esc(p.watches.map(watchLabel).join(' · ') || 'Other observations')}</div><h3>${esc(p.name || p.product_id)}</h3><div class="seller">${listing ? 'Category listing · seller unconfirmed' : esc(p.seller || 'Seller unconfirmed')}</div><div class="price-line"><span class="price">${formatter.format(p.price)} <span class="currency">${esc(p.currency)}</span></span>${p.drop_percent > 0 ? `<span class="drop">↘ ${p.drop_percent.toFixed(1)}%</span>` : ''}</div><p class="baseline">${p.baseline ? `Earlier low ${money(p.baseline, esc(p.currency))}` : 'No earlier comparable price'} · ${esc(ago(p.observed))}</p><div class="badges"><span class="badge ${listing ? '' : 'good'}">${listing ? 'Listing price' : 'Product observation'}</span>${p.verified_watches.length ? '<span class="badge good">Verified match</span>' : '<span class="badge">Eligibility unverified / stale</span>'}${!listing ? `<span class="badge">${esc(p.stock === 'InStock' ? 'In stock when checked' : p.stock === 'OutOfStock' ? 'Out of stock when checked' : p.stock || 'Stock unknown')}</span>` : ''}</div></div><div class="product-bottom"><button data-history="${esc(p.product_id)}">◷ Price history</button><button class="hide-product" data-hide="${esc(p.product_id)}" data-hidden="${isHidden}" aria-label="${isHidden ? 'Show again in Explore' : 'Hide from Explore'}: ${esc(p.name)}">${isHidden ? 'Show again' : 'Hide'}</button>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">View on eMAG ↗</a>` : ''}</div></article>`;
+    return `<article class="product${isHidden ? ' is-hidden' : ''}"><div class="product-top"><span class="product-symbol" aria-hidden="true">${p.watches.some(w => /dyson/.test(w)) ? '⌁' : p.watches.some(w => /mini/.test(w)) ? '▤' : '↘'}</span><button class="bookmark ${saved ? 'saved' : ''}" data-save="${esc(p.product_id)}" aria-label="${saved ? 'Remove from' : 'Add to'} shortlist: ${esc(p.name)}" aria-pressed="${saved}">${saved ? '★' : '☆'}</button></div><div class="product-body"><div class="category-label">${esc(p.watches.map(watchLabel).join(' · ') || 'Other observations')}</div><h3>${esc(p.name || p.product_id)}</h3><div class="seller">${listing ? 'Category listing · seller unconfirmed' : esc(p.seller || 'Seller unconfirmed')}</div><div class="price-line"><span class="price">${formatter.format(p.price)} <span class="currency">${esc(p.currency)}</span></span>${p.drop_percent > 0 ? `<span class="drop">↘ ${p.drop_percent.toFixed(1)}%</span>` : ''}</div><p class="baseline">${p.baseline ? `Earlier low ${money(p.baseline, esc(p.currency))}` : 'No earlier comparable price'} · ${esc(ago(p.observed))}</p><div class="badges"><span class="badge ${listing ? '' : 'good'}">${listing ? 'Listing price' : 'Product observation'}</span>${p.verified_watches.length ? '<span class="badge good">Verified match</span>' : '<span class="badge">Eligibility unverified / stale</span>'}${!listing ? `<span class="badge">${esc(p.stock === 'InStock' ? 'In stock when checked' : p.stock === 'OutOfStock' ? 'Out of stock when checked' : p.stock || 'Stock unknown')}</span>` : ''}</div></div><div class="product-bottom"><button data-history="${esc(p.product_id)}" aria-label="Price history: ${esc(p.name)}">◷ History</button>${url && /\/pd\//.test(url) ? `<button class="autobuy-product${buying.targetFor(p.product_id) ? ' on' : ''}" data-autobuy="${esc(p.product_id)}" aria-label="${buying.targetFor(p.product_id) ? 'Edit Auto-buy for' : 'Add to Auto-buy'}: ${esc(p.name)}">${buying.targetFor(p.product_id) ? '✓ Auto-buy' : '＋ Auto-buy'}</button>` : ''}<button class="hide-product" data-hide="${esc(p.product_id)}" data-hidden="${isHidden}" aria-label="${isHidden ? 'Show again in Explore' : 'Hide from Explore'}: ${esc(p.name)}">${isHidden ? 'Show again' : 'Hide'}</button>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="View on eMAG: ${esc(p.name)}">eMAG ↗</a>` : ''}</div></article>`;
   }).join('') || '<p class="empty">No products here yet. Try a different filter or add products to your shortlist.</p>';
   $('more').hidden = products.length <= state.limit;
 }
@@ -102,7 +102,7 @@ async function getJSON(path) {
   return response.json();
 }
 const categories = installCategories({getJSON, onChange: refresh, onUnauthorized: showGate});
-const buying = installBuying({getJSON, onUnauthorized: showGate});
+const buying = installBuying({getJSON, onUnauthorized: showGate, onChange: () => renderProducts()});
 async function refresh() {
   if (!state.device) return;
   const request = ++state.refreshRequest;
@@ -183,6 +183,11 @@ $('products').addEventListener('click', event => {
   }
   const history = event.target.closest('[data-history]');
   if (history) openHistory(history.dataset.history);
+  const autobuy = event.target.closest('[data-autobuy]');
+  if (autobuy) {
+    const product = state.catalog.products.find(p => p.product_id === autobuy.dataset.autobuy);
+    if (product) buying.openFor({product_id: product.product_id, name: product.name, price: product.price, product_url: externalURL(product.url)});
+  }
   const hide = event.target.closest('[data-hide]');
   if (hide) setHidden(hide.dataset.hide, hide.dataset.hidden !== 'true');
 });

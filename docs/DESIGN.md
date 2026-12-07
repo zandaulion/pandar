@@ -34,8 +34,10 @@ challenge, never retries through one and never switches to another browser or ro
   data: new, in stock, in RON, an allowed seller, within budget and matching the watch's filters. An alert is
   sent once per offer and again only at a lower price.
 - **Armed products** (`pandar sprint`, a long-running service) are read about every 30 seconds (±20%) while
-  their arming window is open. Products outside their window, or not armed, are read every
-  `buy.slow_check_hours` (default 6) when `slow_check` is on, one per pass.
+  their arming window is open, or every `interval_minutes` (60 to 1440) when they have a slow pace; a slow-paced
+  product goes through the same checks and actions. Products outside their window, or not armed, are read every
+  `buy.slow_check_hours` (default 6) when `slow_check` is on, and only alert. Slow-paced and wishlist products are
+  read one per pass.
 - **Resealed offers** are not in the structured data. They are read from the page's *Resigilate* panel, one
   per grade.
 

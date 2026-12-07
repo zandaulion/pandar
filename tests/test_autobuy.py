@@ -527,3 +527,52 @@ class WishlistTests(unittest.TestCase):
                                       ready=lambda: True, cart=None, notify=self.notify, live=True, once=True)
         self.assertEqual(code, 0)
         self.assertEqual(len(fetched), 1)
+
+
+class PassivePaceTests(unittest.TestCase):
+    """Armed products with interval_minutes: checked rarely, but they act at your price like the fast pace."""
+
+    def setUp(self):
+        self.db = memory()
+        self.sent = []
+
+    def notify(self, cfg, title, body, link=None, *, priority=None, actions=None):
+        self.sent.append(title)
+
+    def test_validation_and_pace_selection(self):
+        passive = target(id='passive', interval_minutes=60)
+        self.assertFalse(autobuy.fast(passive, NOW))
+        self.assertTrue(autobuy.fast(target(), NOW))
+        for bad in (30, 2000, True, '60'):
+            with self.subTest(bad=bad), self.assertRaises(autobuy.TargetError):
+                target(interval_minutes=bad)
+        self.assertEqual([t['id'] for t in autobuy.slow_due(self.db, [passive, target()], NOW, 6)], ['passive'])
+        autobuy.remember_check(self.db, {'target': 'passive', 'outcome': 'above limit', 'price': 2100.0}, NOW)
+        self.assertEqual(autobuy.slow_due(self.db, [passive], NOW + timedelta(minutes=59), 6), [])
+        self.assertEqual(len(autobuy.slow_due(self.db, [passive], NOW + timedelta(minutes=60), 6)), 1)
+
+    def run_loop(self, targets, html=RESEALED_HTML):
+        from emag_monitor.__main__ import parse
+        fetched, carts = [], []
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 't.json'
+            path.write_text(json.dumps({'targets': targets}))
+            code = autobuy.run_sprint('x', self.db, load_config=lambda _: config(targets_file=str(path)),
+                                      fetch=lambda url: fetched.append(url) or html, parse=parse, ready=lambda: True,
+                                      cart=lambda t, o: carts.append(t['id']) or {'ok': True, 'detail': 'in cart'},
+                                      notify=self.notify, live=True, once=True)
+        return code, fetched, carts
+
+    def test_passive_product_adds_to_cart_and_notifies_at_your_price(self):
+        code, fetched, carts = self.run_loop([{'id': 'passive', 'label': 'Passive vacuum', 'product_url': URL,
+                                               'max_price_ron': 2000, 'allowed_sellers': ['eMAG'], 'mode': 'cart',
+                                               'interval_minutes': 60}])
+        self.assertEqual((code, len(fetched), carts), (0, 1, ['passive']))
+        self.assertEqual(self.sent, ['In cart: Passive vacuum'])
+        self.assertEqual(self.db.execute("SELECT outcome FROM buy_checks WHERE target_id='passive'").fetchone()[0], 'carted')
+
+    def test_passive_product_is_not_in_the_fast_loop(self):
+        # Checked once now; a second pass within the hour reads nothing.
+        product = {'id': 'passive', 'product_url': URL, 'max_price_ron': 1000, 'mode': 'cart', 'interval_minutes': 60}
+        self.assertEqual(len(self.run_loop([product])[1]), 1)
+        self.assertEqual(len(self.run_loop([product])[1]), 0)

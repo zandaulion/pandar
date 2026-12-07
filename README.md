@@ -30,7 +30,9 @@ theme, and alerts through [ntfy](https://ntfy.sh).
   - **Cart + confirm the order**: the cart and checkout are verified (only this product, delivery,
     pickup point, card, fees, total), then a **Place order** push opens a private page where one tap
     places the order.
-- **Wishlist.** Products that are not armed are checked every six hours instead, so you know the real
+- **Passive monitoring.** Instead of every ~30 seconds, an armed product can be checked every 1 to 12 hours and still
+  be added to your cart, with a push, when it reaches your price. Explore cards have an **Auto-buy** button for this.
+- **Wishlist.** Products that are not armed are checked every six hours and only alert, so you know the real
   price before a campaign. **Arm all** turns the whole list on when the campaign starts.
 - **Resealed offers.** eMAG's *Resigilate* offers are read from the product page and alerted with their
   own price limit.

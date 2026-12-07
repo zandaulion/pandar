@@ -74,7 +74,8 @@
 <label>Name<input id="buy-name" maxlength="80" required placeholder="For example, Dyson V15"></label>
 <label>eMAG product link<input id="buy-url" required spellcheck="false" placeholder="https://www.emag.ro/…/pd/…/"><small>The product page link, containing /pd/.</small></label>
 <label>What to do at your price<select id="buy-mode"><option value="notify">Alert me</option><option value="cart">Add to my cart</option><option value="confirm">Cart + confirm the order</option></select><small>Confirm adds to cart, checks the checkout, then sends you a “Place order” push.</small></label>
-<label>Maximum price, new (RON)<input id="buy-price" type="number" min="0.01" max="999999" step="0.01" inputmode="decimal" required></label>
+<label>Maximum price, new (RON)<input id="buy-price" type="number" min="0.01" max="999999" step="0.01" inputmode="decimal" required><small id="buy-price-hint"></small></label>
+<label>How often to check<select id="buy-interval"><option value="">About every 30 seconds (campaigns)</option><option value="60">Every hour</option><option value="180">Every 3 hours</option><option value="360">Every 6 hours</option><option value="720">Every 12 hours</option></select><small>Hourly or slower is passive monitoring: it still adds to the cart and notifies you at your price.</small></label>
 <label class="check-label"><input id="buy-emag" type="checkbox" checked> Sold by eMAG only</label>
 <label class="check-label"><input id="buy-resealed" type="checkbox"> Also alert for resealed (Resigilate) offers</label>
 <label id="buy-resealed-field" hidden>Maximum price, resealed (RON)<input id="buy-resealed-price" type="number" min="0.01" max="999999" step="0.01" inputmode="decimal"><small>Empty uses the new-price limit. Resealed offers only alert.</small></label>
