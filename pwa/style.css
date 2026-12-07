@@ -61,7 +61,7 @@ main{max-width:1240px;margin:0 auto;padding:0 16px}
 .event strong{display:block;color:#fff;font-size:26px;letter-spacing:-.6px;margin-top:10px}
 .event p{margin:4px 0 0}
 .event-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--nav-active);box-shadow:0 0 0 4px color-mix(in srgb,var(--nav-active) 25%,transparent);margin-right:7px}
-#dashboard:not([data-tab=browse]):not([data-tab=saved]) :is(.intro,.metrics){display:none}
+#dashboard:not([data-view=browse]):not([data-view=saved]) :is(.intro,.metrics){display:none}
 .notice{padding:12px 16px;background:var(--warn-soft);color:var(--text);border:1px solid color-mix(in srgb,var(--warn) 30%,transparent);border-radius:12px;font-size:13px;margin:0 0 16px}
 
 /* Metrics */
