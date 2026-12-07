@@ -1,0 +1,27 @@
+{
+  "targets": [
+    {
+      "id": "example-vacuum",
+      "label": "Example vacuum",
+      "product_url": "https://www.emag.ro/example-product/pd/EXAMPLE01/",
+      "max_price_ron": 1999,
+      "allowed_sellers": [
+        "eMAG"
+      ],
+      "mode": "confirm",
+      "enabled": true,
+      "armed_from": "2027-01-15T00:00:00+02:00",
+      "armed_until": "2027-01-20T23:59:59+02:00",
+      "resealed": true,
+      "resealed_max_price_ron": 1599,
+      "slow_check": true
+    }
+  ],
+  "checkout": {
+    "shipping_method": "personal",
+    "pickup_point": "easybox Example Street",
+    "payment_method": "card",
+    "card_last4": "1111",
+    "max_extra_ron": 25
+  }
+}

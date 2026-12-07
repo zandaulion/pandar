@@ -1,0 +1,9 @@
+
+  body { display: grid; place-items: center; min-height: 100vh; margin: 0;
+         font-family: system-ui, sans-serif; background: #0d1225; color: #e9eaf3;
+         text-align: center; }
+  .spinner { width: 34px; height: 34px; margin: 0 auto 16px;
+             border: 3px solid rgba(255,255,255,.2); border-top-color: #f5b544;
+             border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg) } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s } }

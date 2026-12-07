@@ -1,0 +1,49 @@
+[project]
+name = "pandar"
+version = "0.1.0"
+description = "Self-hosted lookout for eMAG prices: category watches, price history, wishlist alerts and confirm-to-order buying"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "pwa/fonts/OFL.txt"]
+keywords = ["emag", "price tracker", "price alerts", "wishlist", "self-hosted", "romania", "playwright"]
+requires-python = ">=3.12"
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Web Environment",
+    "Natural Language :: English",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Office/Business :: Financial",
+]
+dependencies = [
+    "aiohttp>=3.9",
+    "playwright>=1.45",
+]
+
+[project.urls]
+Homepage = "https://github.com/zandaulion/pandar"
+Issues = "https://github.com/zandaulion/pandar/issues"
+Changelog = "https://github.com/zandaulion/pandar/blob/main/CHANGELOG.md"
+
+[project.scripts]
+pandar = "emag_monitor.__main__:cli"
+pandar-web = "emag_monitor.web:main"
+pandar-browser = "emag_monitor.handoff:main"
+pandar-relay = "emag_monitor.handoff_notifications:main"
+pandar-recovery = "emag_monitor.handoff_recovery:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["emag_monitor"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"pwa" = "emag_monitor/_assets/pwa"
+"handoff" = "emag_monitor/_assets/handoff"
+"watchlist.example.json" = "emag_monitor/_assets/watchlist.example.json"
+
+[tool.hatch.build.targets.sdist]
+include = ["emag_monitor", "pwa", "handoff", "tests", "deployment", "watchlist.example.json", "buy-targets.example.json",
+           "LICENSE", "README.md", "CHANGELOG.md"]

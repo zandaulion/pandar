@@ -1,0 +1,20 @@
+[Unit]
+Description=Pândar phone app with device invitation access
+After=network-online.target
+
+[Service]
+WorkingDirectory=@ROOT@
+EnvironmentFile=%h/.config/emag-monitor/web.env
+ExecStart=@ROOT@/.venv/bin/python -u -m emag_monitor.web --port 8787 --access-database %h/.local/state/emag-monitor/web/access.sqlite3
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=%h/.local/state/emag-monitor
+RestrictAddressFamilies=AF_INET AF_UNIX
+
+[Install]
+WantedBy=default.target

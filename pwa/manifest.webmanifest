@@ -1,0 +1,10 @@
+{
+  "id": "/", "name": "Pândar", "short_name": "Pândar",
+  "description": "Keeps watch over eMAG prices: watchlists, price history, wishlist alerts and confirm-to-order buying.",
+  "start_url": "/", "scope": "/", "display": "standalone", "lang": "en",
+  "background_color": "#0d1225", "theme_color": "#0d1225",
+  "icons": [
+    {"src": "/icons/192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "/icons/512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

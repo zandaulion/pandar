@@ -1,0 +1,16 @@
+[Unit]
+Description=Pândar event-day monitor (legacy, continuous scans on one date)
+Wants=network-online.target pandar-browser.service pandar-relay.service
+After=network-online.target pandar-browser.service pandar-relay.service
+
+[Service]
+WorkingDirectory=@ROOT@
+EnvironmentFile=%h/.config/emag-monitor/ntfy.env
+ExecStart=@ROOT@/.venv/bin/python -u -m emag_monitor watch --backend handoff --notify --database %h/.local/state/emag-monitor/prices.sqlite3
+Restart=on-failure
+RestartPreventExitStatus=3
+RestartSec=30
+UMask=0077
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,1 @@
+"""Local eMAG monitoring prototype."""

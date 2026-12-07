@@ -1,0 +1,15 @@
+[Unit]
+Description=Pândar hourly run statistics through ntfy
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+WorkingDirectory=@ROOT@
+EnvironmentFile=%h/.config/emag-monitor/ntfy.env
+ExecStart=@ROOT@/.venv/bin/python -u -m emag_monitor.statistics --database %h/.local/state/emag-monitor/prices.sqlite3 --handoff-config %h/.config/emag-monitor/handoff.json
+Restart=on-failure
+RestartSec=60
+TimeoutStartSec=90
+UMask=0077

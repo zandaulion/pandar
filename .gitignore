@@ -1,0 +1,28 @@
+__pycache__/
+*.pyc
+.env
+*.env
+.venv/
+*.sqlite3
+*.sqlite3-*
+*.scan.lock
+.browser-profile/
+.handoff-state/
+
+# Runtime evidence and purchase logs: screenshots, page dumps, order details
+purchases/
+tests/fixtures/live/
+
+# Private notes and trial results from your own installation
+local/
+
+# Your own configuration; start from watchlist.example.json
+watchlist.json
+
+# Host-specific integration scripts (reverse proxy, admin console); kept out of the repository
+deployment/local/
+
+# Compose: secrets and your configuration
+.env
+compose/config/
+!compose/config.example/ntfy.env

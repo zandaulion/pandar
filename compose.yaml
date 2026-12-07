@@ -1,0 +1,69 @@
+# Pândar with Docker Compose or Podman Compose. See docs/DEPLOY.md, "With Compose".
+#
+# Every Pândar container shares the Tailscale container's network namespace. The browser's API stays on
+# 127.0.0.1 inside it, and Tailscale Serve publishes only two HTTPS addresses on your tailnet:
+#   https://$PANDAR_HOST        the phone app
+#   https://$PANDAR_HOST:8447   the private browser page (challenges, Place order)
+# Nothing is published on the host's own network.
+
+x-pandar: &pandar
+  image: ghcr.io/zandaulion/pandar:${PANDAR_VERSION:-latest}
+  network_mode: service:tailscale
+  depends_on: [tailscale]
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  volumes:
+    - pandar-data:/data
+    - ./compose/config:/data/.config/emag-monitor:ro,z
+
+
+services:
+  tailscale:
+    image: docker.io/tailscale/tailscale:v1.106.4@sha256:f35eb2bb8142b452a8f3bd04b163406200c3a28cb11437b539efdec9bad23a9c
+    hostname: ${TS_HOSTNAME:-pandar}
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:?Set TS_AUTHKEY in .env}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+      - ./compose/serve.json:/config/serve.json:ro,z
+
+  browser:
+    <<: *pandar
+    shm_size: 256m
+    mem_limit: 2g
+    pids_limit: 512
+    tmpfs: [/tmp, /run]
+    command: pandar-browser --config /data/.config/emag-monitor/handoff.json --display-services
+
+  scheduler:
+    <<: *pandar
+    env_file: compose/config/ntfy.env
+    command: pandar schedule --notify --backend handoff --database /data/.local/state/emag-monitor/prices.sqlite3 --config /data/.config/emag-monitor/watchlist.json
+
+  sprint:
+    <<: *pandar
+    env_file: compose/config/ntfy.env
+    command: pandar sprint --notify --backend handoff --database /data/.local/state/emag-monitor/prices.sqlite3 --config /data/.config/emag-monitor/watchlist.json
+
+  relay:
+    <<: *pandar
+    command: pandar-relay --handoff-config /data/.config/emag-monitor/handoff.json --monitor-config /data/.config/emag-monitor/watchlist.json --credentials /data/.config/emag-monitor/ntfy.env
+
+  web:
+    <<: *pandar
+    environment:
+      PRICE_WATCH_ADMIN_TOKEN: ${PRICE_WATCH_ADMIN_TOKEN:?Set PRICE_WATCH_ADMIN_TOKEN in .env}
+      PANDAR_ALLOWED_HOSTS: ${PANDAR_HOST:?Set PANDAR_HOST in .env}
+      PUBLIC_HOSTNAME: ${PANDAR_HOST}
+    command: pandar-web --config /data/.config/emag-monitor/watchlist.json --port 8787
+
+volumes:
+  pandar-data:
+  tailscale-state:

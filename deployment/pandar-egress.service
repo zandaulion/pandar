@@ -1,0 +1,14 @@
+[Unit]
+Description=Pândar browser traffic through a home machine over SSH
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+EnvironmentFile=%h/.config/emag-monitor/egress.env
+ExecStart=/usr/bin/ssh -N -D 127.0.0.1:1081 -o BatchMode=yes -o ExitOnForwardFailure=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ForwardAgent=no ${EMAG_EGRESS_SSH_HOST}
+Restart=always
+RestartSec=10
+UMask=0077
+
+[Install]
+WantedBy=default.target

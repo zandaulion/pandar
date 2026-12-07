@@ -1,0 +1,13 @@
+[Unit]
+Description=Pândar run statistics five minutes past each hour
+
+[Timer]
+OnCalendar=2026-10-24..31 *:05:00 Europe/Bucharest
+OnCalendar=2026-11-01..06 *:05:00 Europe/Bucharest
+AccuracySec=1s
+RandomizedDelaySec=0
+Persistent=false
+Unit=pandar-statistics.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Updating…</title>
+<!--
+  The escape hatch, served at /bust with Cache-Control: no-store and
+  Clear-Site-Data: "cache". Nothing else on the origin should be able to
+  intercept it -- sw.js deliberately refuses to handle this path, or the way
+  out would sit behind the thing it exists to get out of.
+
+  Send someone here when their app is wedged on an old version and nothing
+  else has worked.
+-->
+<link rel="stylesheet" href="/bust.css">
+<div>
+  <div class="spinner"></div>
+  <h2>Updating…</h2>
+  <p>Clearing the cache and loading the current version.</p>
+</div>
+<script src="/bust.js" defer></script>

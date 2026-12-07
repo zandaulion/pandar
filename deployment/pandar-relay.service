@@ -1,0 +1,14 @@
+[Unit]
+Description=Pândar browser attention notifications
+Wants=pandar-browser.service
+After=pandar-browser.service
+
+[Service]
+WorkingDirectory=@ROOT@
+ExecStart=@ROOT@/.venv/bin/python -u -m emag_monitor.handoff_notifications --handoff-config %h/.config/emag-monitor/handoff.json --monitor-config @ROOT@/watchlist.json --credentials %h/.config/emag-monitor/ntfy.env
+Restart=on-failure
+RestartSec=15
+UMask=0077
+
+[Install]
+WantedBy=default.target

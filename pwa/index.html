@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f3ee" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0d1225" media="(prefers-color-scheme: dark)"><meta name="color-scheme" content="light dark"><meta name="description" content="Pândar keeps watch over eMAG prices: watchlists, price history, wishlist alerts and confirm-to-order buying.">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/180.png">
+<link rel="icon" href="/icons/192.png"><link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/style.css"><title>Pândar</title>
+<script src="/theme.js"></script>
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<header><a class="brand" href="/" aria-label="Pândar home"><span class="logo"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 16s5-8 13-8 13 8 13 8-5 8-13 8S3 16 3 16Z"/><circle cx="16" cy="16" r="4.2" fill="currentColor"/></svg></span>Pândar<span class="brand-sub">KEEPS WATCH OVER EMAG PRICES</span></a><div class="header-actions"><button id="install" hidden>Install app</button><button id="refresh" hidden aria-label="Refresh">↻<span class="refresh-label"> Refresh</span></button><div class="theme-switch" role="group" aria-label="Theme"><button type="button" data-theme-choice="system" aria-label="Match device theme">Auto</button><button type="button" data-theme-choice="light" aria-label="Light theme">☀</button><button type="button" data-theme-choice="dark" aria-label="Dark theme">☾</button></div></div></header>
+<main id="access-view" class="access-view" hidden>
+<section class="access-card"><span class="logo"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 16s5-8 13-8 13 8 13 8-5 8-13 8S3 16 3 16Z"/><circle cx="16" cy="16" r="4.2" fill="currentColor"/></svg></span><p class="eyebrow">PÂNDAR · YOUR PRIVATE LOOKOUT</p><h1>Good deals.<br><em>By invitation.</em></h1><p>Activate this device with an invitation from the admin console.</p>
+<form id="activate-form"><label for="invite-code">Invitation code</label><input id="invite-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-JKLM" maxlength="40" required><button id="activate-submit" type="submit">Activate this device ↗</button></form>
+<p id="activate-error" role="alert" hidden></p><button id="copy-invite" type="button" hidden>Copy invitation code</button>
+<p class="footnote">Install from your browser’s menu, then open Pândar from your home screen. If the installed app asks again, paste the same code within one hour. Activating it there transfers access from the browser.</p></section></main>
+<main id="dashboard" data-tab="browse" hidden>
+<section class="intro"><div><p class="eyebrow">LESS GUESSWORK. BETTER DEALS.</p><h1>Keep an eye on the <em>right price.</em></h1><p class="intro-copy">Your watchlist, price movements, and the story behind every offer.</p></div><aside class="event"><span class="event-dot"></span><span id="schedule-label">eMAG category watch</span><strong id="event-date">—</strong><p id="event-countdown">Loading your monitor…</p></aside></section>
+<div id="notice" role="status" class="notice" hidden></div>
+<section class="metrics" aria-label="Overview"><div><span>PRODUCTS OBSERVED</span><strong id="total">—</strong><small>Across collected history</small></div><div><span>VERIFIED MATCHES</span><strong id="matches">—</strong><small>Within current check freshness</small></div><div><span>PRICE DROPS</span><strong id="drops">—</strong><small>Below earlier observed low</small></div><div><span>LATEST OBSERVATION</span><strong id="updated" class="smaller">—</strong><small id="updated-date">Waiting for data</small></div></section>
+<nav class="tabs" aria-label="Dashboard views"><button class="active" data-tab="browse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span>Explore</span><span id="browse-count" class="count"></span></button><button data-tab="saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 3.5h12v17l-6-4-6 4z"/></svg><span>Shortlist</span><span id="saved-count" class="count">0</span></button><button data-tab="categories"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10"/></svg><span>Categories</span></button><button data-tab="buy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 4h3l2.2 11h10.3L21 7H7.2"/><circle cx="10" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg><span>Auto-buy</span><span id="buy-count" class="count"></span></button><button data-tab="health"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg><span>Health</span><span id="health-dot">●</span></button></nav>
+<section id="browse-view">
+<div class="section-heading"><div><h2 id="list-heading">A closer look at your watchlist</h2><p>Observed prices, with the details that matter.</p></div><span id="result-count" class="muted"></span></div>
+<div class="filters"><label class="search"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></svg></span><input id="search" type="search" placeholder="Search products or sellers" aria-label="Search products or sellers"></label><select id="category" aria-label="Watch category"><option value="">All categories</option></select><select id="sort" aria-label="Sort products"><option value="recent">Recently observed</option><option value="price">Price: low to high</option><option value="drop">Biggest price drop</option><option value="name">Product name</option></select><label class="toggle"><input type="checkbox" id="verified"> Verified matches only</label></div>
+<div id="products" class="products" aria-live="polite"><p class="empty">Loading collected prices…</p></div><button id="more" class="more" hidden>Show more products</button>
+<p class="footnote">Listing prices are indicative. Seller, condition, and availability are confirmed only by product-page observations. A verified match reflects a recent monitor check; confirm the offer before purchasing.</p>
+</section>
+<section id="health-view" hidden><div class="section-heading"><div><h2>The pulse of your monitor</h2><p>Live service readiness and the most recent category scans in the past 24 hours.</p></div></div><div id="health-content" aria-live="polite"></div><p class="footnote">Refreshing this dashboard reads local records. It does not fetch eMAG pages or send alerts. New and changed counts describe each category’s latest scan.</p></section>
+<section id="categories-view" hidden>
+<div class="section-heading"><div><h2>Choose what to watch</h2><p>Add a filtered eMAG category and set the price you’re looking for.</p></div><button id="add-category" class="primary" disabled>+ Add category</button></div>
+<p class="category-help">Copy a category link from eMAG after choosing its filters. Changes apply to the next scan; a scan already in progress finishes with its previous settings. Pausing or removing a category keeps collected price history.</p>
+<p id="category-status" role="status" class="notice" hidden></p>
+<div id="category-list" class="scan-grid" aria-live="polite"><p class="empty">Loading your categories…</p></div>
+</section>
+<section id="buy-view" hidden>
+<div class="section-heading"><div><h2>Buy at the right moment</h2><p>Armed products are checked about every 30 seconds. Unarmed ones can wait as a wishlist, checked every few hours.</p></div><div class="buy-heading-actions"><button id="arm-all" disabled>Arm all</button><button id="disarm-all" disabled>Disarm all</button><button id="add-buy" class="primary" disabled>+ Add product</button></div></div>
+<div id="buy-state" class="buy-state" aria-live="polite"></div>
+<p id="buy-status" role="status" class="notice" hidden></p>
+<div id="buy-list" class="scan-grid" aria-live="polite"><p class="empty">Loading auto-buy…</p></div>
+<div class="buy-columns">
+<section class="scan-card"><div class="category-card-top"><h3>Checkout must match</h3><button id="edit-checkout" disabled>Edit</button></div><div id="checkout-summary"></div><p class="muted">Confirm mode stops and tells you if the checkout page differs from these.</p></section>
+<section class="scan-card"><h3>Recent activity</h3><div id="buy-events"></div></section>
+</div>
+<p class="footnote">Alert sends a push. Cart adds the product to your eMAG cart. Confirm also checks the checkout and sends a “Place order” push that opens your private browser page; nothing is ordered without your tap there. Keep your eMAG cart empty while products are armed.</p>
+</section>
+<footer><span>Pândar · collected with patience, compared with care.</span><span id="connection">Connecting…</span></footer>
+</main>
+<div id="update-toast" class="update-toast" role="status" hidden></div>
+<dialog id="detail"><div class="dialog-top"><span class="eyebrow">PRICE HISTORY</span><button id="close-detail" aria-label="Close history">✕</button></div><h2 id="detail-name"></h2><p id="detail-description" class="muted"></p><label class="series-label">Compare like for like<select id="series"></select></label><div id="chart" class="chart"></div><div id="history-summary" class="history-summary"></div><div class="table-wrap"><table><thead><tr><th>Observed</th><th>Price</th><th>Availability</th></tr></thead><tbody id="history-rows"></tbody></table></div><p id="history-note" class="footnote"></p></dialog>
+<dialog id="category-dialog" aria-labelledby="category-title"><div class="dialog-top"><span class="eyebrow">YOUR WATCHLIST</span><button id="close-category" aria-label="Close category editor" type="button">✕</button></div>
+<h2 id="category-title">Add category</h2>
+<form id="category-form" class="category-form">
+<label>Name<input id="watch-name" maxlength="100" required placeholder="For example, coffee machines"></label>
+<label>eMAG category links<textarea id="watch-urls" rows="3" maxlength="10240" required spellcheck="false" placeholder="https://www.emag.ro/…/c"></textarea><small>One link per line, up to five. Use a category link ending in /c.</small></label>
+<label>Maximum price (RON)<input id="watch-budget" type="number" min="0.01" max="10000000" step="0.01" inputmode="decimal"><small id="default-budget-help"></small></label>
+<label class="check-label"><input id="watch-enabled" type="checkbox" checked> Monitor this category</label>
+<details><summary>Product filters</summary><p class="muted">All categories keep the existing new, in-stock, RON requirements.</p>
+<div class="form-grid"><label>Product type<select id="watch-type"><option value="">Any product</option><option value="computer">Mini PC</option><option value="vacuum_cleaner">Vacuum cleaner</option><option value="smartphone">Smartphone</option></select></label>
+<label>Brand (optional)<input id="watch-brand" maxlength="100" placeholder="Any brand"></label>
+<label>Model (optional)<input id="watch-model" maxlength="100" placeholder="Any model"></label>
+<label id="ram-field" hidden>Minimum installed RAM (GB)<input id="watch-ram" type="number" min="1" max="4096" step="1" inputmode="numeric" placeholder="Any confirmed capacity"></label></div>
+<label class="check-label"><input id="watch-accessories" type="checkbox"> Exclude accessories</label>
+<label id="barebones-field" class="check-label" hidden><input id="watch-barebones" type="checkbox"> Allow barebones mini PCs</label>
+<label id="foldable-field" class="check-label" hidden><input id="watch-foldable" type="checkbox"> Foldable smartphones only</label></details>
+<p id="category-error" role="alert" class="warning" hidden></p>
+<div class="form-actions"><button id="cancel-category" type="button">Cancel</button><button id="save-category" class="primary" type="submit">Save category</button></div>
+</form></dialog>
+<dialog id="remove-category-dialog" aria-labelledby="remove-category-title"><h2 id="remove-category-title">Remove category?</h2><p id="remove-category-description" class="category-help"></p><p class="category-help">It will stop being monitored. Collected product prices and your shortlist will remain available.</p><p id="remove-category-error" role="alert" class="warning" hidden></p><div class="form-actions"><button id="cancel-remove-category" type="button">Keep category</button><button id="confirm-remove-category" type="button" class="danger">Remove category</button></div></dialog>
+<dialog id="buy-dialog" aria-labelledby="buy-title"><div class="dialog-top"><span class="eyebrow">AUTO-BUY</span><button id="close-buy" aria-label="Close" type="button">✕</button></div>
+<h2 id="buy-title">Add product</h2>
+<form id="buy-form" class="category-form">
+<label>Name<input id="buy-name" maxlength="80" required placeholder="For example, Dyson V15"></label>
+<label>eMAG product link<input id="buy-url" required spellcheck="false" placeholder="https://www.emag.ro/…/pd/…/"><small>The product page link, containing /pd/.</small></label>
+<label>What to do at your price<select id="buy-mode"><option value="notify">Alert me</option><option value="cart">Add to my cart</option><option value="confirm">Cart + confirm the order</option></select><small>Confirm adds to cart, checks the checkout, then sends you a “Place order” push.</small></label>
+<label>Maximum price, new (RON)<input id="buy-price" type="number" min="0.01" max="999999" step="0.01" inputmode="decimal" required></label>
+<label class="check-label"><input id="buy-emag" type="checkbox" checked> Sold by eMAG only</label>
+<label class="check-label"><input id="buy-resealed" type="checkbox"> Also alert for resealed (Resigilate) offers</label>
+<label id="buy-resealed-field" hidden>Maximum price, resealed (RON)<input id="buy-resealed-price" type="number" min="0.01" max="999999" step="0.01" inputmode="decimal"><small>Empty uses the new-price limit. Resealed offers only alert.</small></label>
+<div class="form-grid"><label>From (optional)<input id="buy-from" type="datetime-local"></label><label>Until (optional)<input id="buy-until" type="datetime-local"></label></div>
+<small class="muted">Romanian time. Empty means from now / with no end.</small>
+<label class="check-label"><input id="buy-enabled" type="checkbox" checked> Armed</label>
+<label class="check-label"><input id="buy-slow" type="checkbox" checked> Check every 6 hours while not armed</label>
+<small class="muted">Wishlist mode: records prices and alerts you at your price. It never adds to the cart; that needs Armed.</small>
+<p class="muted">Changing the price or start time re-arms a product that was already added to the cart.</p>
+<p id="buy-error" role="alert" class="warning" hidden></p>
+<div class="form-actions"><button id="cancel-buy" type="button">Cancel</button><button id="save-buy" class="primary" type="submit">Save product</button></div>
+</form></dialog>
+<dialog id="checkout-dialog" aria-labelledby="checkout-title"><div class="dialog-top"><span class="eyebrow">AUTO-BUY</span><button id="close-checkout" aria-label="Close" type="button">✕</button></div>
+<h2 id="checkout-title">Checkout must match</h2>
+<form id="checkout-form" class="category-form">
+<label>Delivery<select id="co-shipping"><option value="">Any</option><option value="personal">Pickup point (easybox, store)</option><option value="courier">Courier</option></select></label>
+<label>Pickup point name contains<input id="co-point" maxlength="120" placeholder="For example, easybox …"></label>
+<label>Payment<select id="co-payment"><option value="">Any</option><option value="card">Card online</option><option value="numerar">Cash on delivery</option></select></label>
+<label>Card ends in<input id="co-card" maxlength="4" inputmode="numeric" pattern="\d{4}" placeholder="4 digits"></label>
+<label>Delivery and fees at most (RON)<input id="co-extra" type="number" min="0" max="200" step="0.01" inputmode="decimal" placeholder="25"></label>
+<p id="checkout-error" role="alert" class="warning" hidden></p>
+<div class="form-actions"><button id="cancel-checkout" type="button">Cancel</button><button id="save-checkout" class="primary" type="submit">Save</button></div>
+</form></dialog>
+</body></html>

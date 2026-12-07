@@ -1,0 +1,16 @@
+[Unit]
+Description=Pândar armed-product and wishlist checks
+Wants=network-online.target pandar-browser.service pandar-relay.service
+After=network-online.target pandar-browser.service pandar-relay.service
+
+[Service]
+WorkingDirectory=@ROOT@
+EnvironmentFile=%h/.config/emag-monitor/ntfy.env
+# Idle (one local file read a minute) until a target in buy-targets.json is armed.
+ExecStart=@ROOT@/.venv/bin/python -u -m emag_monitor sprint --backend handoff --notify --database %h/.local/state/emag-monitor/prices.sqlite3
+Restart=on-failure
+RestartSec=30
+UMask=0077
+
+[Install]
+WantedBy=default.target

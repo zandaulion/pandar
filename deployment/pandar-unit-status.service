@@ -1,0 +1,15 @@
+[Unit]
+Description=Pândar service states for the dashboard
+
+[Service]
+WorkingDirectory=@ROOT@
+ExecStartPre=/usr/bin/mkdir -p %h/.local/state/emag-unit-status
+ExecStart=@ROOT@/.venv/bin/python -u -m emag_monitor.unit_status --output %h/.local/state/emag-unit-status/units.json
+Restart=always
+RestartSec=10
+UMask=0077
+NoNewPrivileges=true
+RestrictAddressFamilies=AF_UNIX
+
+[Install]
+WantedBy=default.target

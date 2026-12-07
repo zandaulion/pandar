@@ -1,0 +1,12 @@
+{
+  "origin": "https://your-server.your-tailnet.ts.net:8447",
+  "owner_login": "you@example.com",
+  "product_url": "https://www.emag.ro/example-product/pd/EXAMPLE01/",
+  "state_directory": "/state",
+  "host_state_directory": "/home/you/.local/state/emag-monitor/handoff",
+  "local_url": "http://127.0.0.1:8117",
+  "bind": "0.0.0.0",
+  "port": 8080,
+  "setup_only": false,
+  "purchases_enabled": false
+}

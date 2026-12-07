@@ -1,0 +1,199 @@
+{
+  "version": 1,
+  "store": "emag.ro",
+  "timezone": "Europe/Bucharest",
+  "monitoring": {
+    "enabled": true,
+    "event_date": "2026-11-06",
+    "poll_interval_seconds": 180,
+    "currency": "RON",
+    "notify_only_when_in_stock": true,
+    "repeat_alert_only_on_further_price_drop": true,
+    "backend": "handoff",
+    "schedule": "hourly",
+    "category_overrides_file": "~/.local/state/emag-monitor/web/categories.json",
+    "pre_event_schedule": "hourly",
+    "hourly_statistics_enabled": false,
+    "reopening_alert_enabled": true
+  },
+  "notifications": {
+    "device_platform": "android",
+    "provider": "ntfy",
+    "server_env": "EMAG_NTFY_SERVER",
+    "topic_env": "EMAG_NTFY_TOPIC",
+    "token_env": "EMAG_NTFY_TOKEN"
+  },
+  "defaults": {
+    "condition": "new",
+    "allowed_sellers": [],
+    "max_price_ron": 5000,
+    "minimum_drop_percent_from_observed_baseline": null,
+    "require_price_rule_before_alerting": true
+  },
+  "buy": {
+    "targets_file": "~/.local/state/emag-monitor/buy-targets.json",
+    "sprint_interval_seconds": 30,
+    "max_carts_per_day": 2,
+    "idle_check_seconds": 60
+  },
+  "watches": [
+    {
+      "id": "dyson-gen5",
+      "enabled": false,
+      "label": "Dyson Gen5 vacuums",
+      "priority": "high",
+      "search_terms": [
+        "Dyson Gen5",
+        "Dyson Gen5detect"
+      ],
+      "filters": {
+        "product_type": "vacuum_cleaner",
+        "brand": "Dyson",
+        "model_family": "Gen5",
+        "exclude_accessories": true
+      },
+      "product_urls": [
+        "https://www.emag.ro/aspirator-vertical-dyson-gen5-detect-absolute-752w-0-77l-autonomie-70-min-putere-de-aspirare-280-w-mov-argintiu-446989-01/pd/DSQD33YBM/"
+      ],
+      "max_price_ron": null
+    },
+    {
+      "id": "dyson-other",
+      "enabled": false,
+      "label": "Other Dyson vacuums",
+      "priority": "normal",
+      "search_terms": [
+        "aspirator Dyson"
+      ],
+      "filters": {
+        "product_type": "vacuum_cleaner",
+        "brand": "Dyson",
+        "exclude_model_families": [
+          "Gen5"
+        ],
+        "exclude_accessories": true
+      },
+      "product_urls": [],
+      "max_price_ron": null
+    },
+    {
+      "id": "mini-home-server",
+      "enabled": true,
+      "label": "Mini PCs for a home server, at least 32 GB RAM",
+      "priority": "normal",
+      "filters": {
+        "product_type": "computer",
+        "form_factors": [
+          "mini_pc",
+          "mini_server"
+        ],
+        "minimum_installed_ram_gb": 32,
+        "allow_barebones": false,
+        "cpu_allowlist": [],
+        "minimum_storage_gb": null,
+        "minimum_ethernet_speed_gbps": null
+      },
+      "max_price_ron": null,
+      "category_urls": [
+        "https://www.emag.ro/desktop-pc/filter/producator-procesor-f7884,amd-v-13245/tip-sistem-f7904,mini-pc-v-4670346/sort-priceasc/c"
+      ],
+      "max_category_pages": 10,
+      "max_product_details": 100,
+      "detail_refresh_seconds": 21600,
+      "unreadable_retry_seconds": 21600,
+      "event_detail_refresh_seconds": 180,
+      "event_unreadable_retry_seconds": 3600,
+      "request_delay_seconds": 5,
+      "summary_label": "Mini PCs"
+    },
+    {
+      "id": "foldable-phones",
+      "enabled": false,
+      "label": "Foldable phones",
+      "priority": "normal",
+      "search_terms": [
+        "telefon pliabil",
+        "Galaxy Z Fold",
+        "Galaxy Z Flip",
+        "Motorola Razr",
+        "Honor Magic V",
+        "Pixel Fold"
+      ],
+      "filters": {
+        "product_type": "smartphone",
+        "foldable": true,
+        "fold_styles": [
+          "book",
+          "clamshell"
+        ],
+        "brand_allowlist": [],
+        "minimum_storage_gb": null,
+        "exclude_accessories": true
+      },
+      "product_urls": [],
+      "max_price_ron": null
+    },
+    {
+      "id": "s25-ultra",
+      "enabled": false,
+      "label": "Samsung Galaxy S25 Ultra",
+      "priority": "normal",
+      "search_terms": [
+        "Samsung Galaxy S25 Ultra"
+      ],
+      "filters": {
+        "product_type": "smartphone",
+        "brand": "Samsung",
+        "model": "Galaxy S25 Ultra",
+        "minimum_storage_gb": null,
+        "exclude_accessories": true
+      },
+      "product_urls": [],
+      "max_price_ron": null
+    },
+    {
+      "id": "s26-ultra",
+      "enabled": false,
+      "label": "Samsung Galaxy S26 Ultra",
+      "priority": "normal",
+      "search_terms": [
+        "Samsung Galaxy S26 Ultra"
+      ],
+      "filters": {
+        "product_type": "smartphone",
+        "brand": "Samsung",
+        "model": "Galaxy S26 Ultra",
+        "minimum_storage_gb": null,
+        "exclude_accessories": true
+      },
+      "product_urls": [],
+      "max_price_ron": null
+    },
+    {
+      "enabled": true,
+      "priority": "high",
+      "max_price_ron": 3000,
+      "max_category_pages": 10,
+      "max_product_details": 100,
+      "detail_refresh_seconds": 21600,
+      "unreadable_retry_seconds": 21600,
+      "event_detail_refresh_seconds": 180,
+      "event_unreadable_retry_seconds": 3600,
+      "request_delay_seconds": 5,
+      "id": "dyson-upright",
+      "label": "Dyson upright vacuums",
+      "filters": {
+        "product_type": "vacuum_cleaner",
+        "brand": "Dyson",
+        "exclude_accessories": true
+      },
+      "category_urls": [
+        "https://www.emag.ro/aspiratoare/brand/dyson/filter/tip-produs-f6227,aspirator-vertical-v-12291371/c"
+      ],
+      "preferred_model_families": [
+        "Gen5"
+      ],
+      "summary_label": "Dyson upright"
+    }
+  ]
+}

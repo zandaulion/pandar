@@ -1,0 +1,13 @@
+[Unit]
+Description=Pândar hourly category scan
+Wants=network-online.target pandar-browser.service pandar-relay.service
+After=network-online.target pandar-browser.service pandar-relay.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=@ROOT@
+EnvironmentFile=%h/.config/emag-monitor/ntfy.env
+ExecStart=@ROOT@/.venv/bin/python -u -m emag_monitor hourly-scan --backend handoff --notify --database %h/.local/state/emag-monitor/prices.sqlite3
+# Human CAPTCHA handoff can remain pending for hours.
+TimeoutStartSec=infinity
+UMask=0077

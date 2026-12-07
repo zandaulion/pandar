@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="csrf" content="__CSRF__"><title>Pândar · private browser</title><meta name="theme-color" content="#0d1225">
+<style>
+:root{font-family:system-ui,sans-serif;color:#e9eaf3;background:#0d1225}body{margin:0}main{max-width:1100px;margin:auto;padding:16px}h1{font-size:24px;margin:0 0 8px}.badge{display:inline-block;background:#29315a;padding:5px 10px;border-radius:20px;font-size:13px}.message{line-height:1.5;min-height:3em}nav{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}button{font:inherit;background:#1b2240;color:#e9eaf3;border:1px solid #29315a;border-radius:9px;padding:12px 15px;cursor:pointer}button.primary{background:#f5b544;border-color:#f5b544;color:#1a1404}button:disabled{opacity:.45}#screen{height:70vh;min-height:400px;background:#05070e;overflow:auto;border-radius:8px;border:1px solid #29315a}#screen:empty:before{content:'Open remote browser to start the touch-control test.';display:block;padding:30px;color:#9ba1bf}small{display:block;line-height:1.5;color:#9ba1bf}#error{color:#f07f5f;white-space:pre-wrap}
+</style></head><body><main>
+<h1>Pândar · private browser</h1><span class="badge">__MODE__</span>
+<p id="status" class="message" role="status">Connecting to your private browser…</p>
+<section id="order" hidden aria-labelledby="order-title" style="background:#3a2f16;border:1px solid #f5b544;border-radius:10px;padding:14px;margin:12px 0">
+<h2 id="order-title" style="margin:0 0 8px;font-size:20px">Order waiting for you</h2>
+<p id="order-summary" class="message"></p>
+<button id="place-order" class="primary" style="font-size:20px;padding:16px 22px">Place order</button>
+<small>The browser re-checks the cart, delivery, card and total, and stops if anything changed. A card payment may still ask for approval in your bank app.</small>
+</section>
+<small>Opening this remote view does not request eMAG. The scheduled monitor pauses navigation while you control the browser. When a CAPTCHA appears, solve it in the remote browser, then check access. Closing this tab does not resume monitoring.</small>
+<nav><button id="open" class="primary">Open remote browser</button><button id="close">End control</button><button id="navigate">Load eMAG once</button><button id="check">Check access</button><button id="scale">Fit / actual size</button><button id="keyboard" disabled aria-expanded="false" aria-controls="keyboard-panel">Keyboard</button></nav>
+<section id="keyboard-panel" hidden aria-label="Private remote typing">
+<label for="remote-text">Text for the selected remote field</label>
+<input id="remote-text" type="password" inputmode="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="512" style="box-sizing:border-box;width:100%;font:inherit;padding:12px;margin-top:8px" aria-describedby="typing-help">
+<small id="typing-help">First tap the username or password field in the remote browser. Open Keyboard, type here, then tap Send text. Text is masked and cleared after sending. Next field sends Tab; Enter submits in the remote browser.</small>
+<nav><button id="send-text" disabled>Send text</button><button id="next-field" disabled>Next field</button><button id="backspace" disabled>Backspace</button><button id="enter" disabled>Enter</button></nav>
+</section>
+<p id="error" role="alert"></p><div id="screen" aria-label="Remote Chromium on your server"></div>
+<small>Use landscape orientation or actual size for small CAPTCHA controls. Sessions expire after 15 minutes; reload to reconnect. Clipboard and file transfer are disabled. A blank 410 response may have no CAPTCHA to solve.</small>
+</main><script type="module" src="/app.js"></script></body></html>

@@ -1,0 +1,15 @@
+[Unit]
+Description=Pândar saved browser
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/podman start --attach pandar-browser
+ExecStop=/usr/bin/podman stop --time 20 pandar-browser
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=30
+UMask=0077
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,11 @@
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!LICENSE
+!emag_monitor/
+!pwa/
+!handoff/
+!watchlist.example.json
+!buy-targets.example.json
+**/__pycache__

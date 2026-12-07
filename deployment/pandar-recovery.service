@@ -1,0 +1,14 @@
+[Unit]
+Description=Pândar scan after a passed access check
+Wants=pandar-browser.service
+After=pandar-browser.service
+
+[Service]
+WorkingDirectory=@ROOT@
+ExecStart=@ROOT@/.venv/bin/python -u -m emag_monitor.handoff_recovery --handoff-config %h/.config/emag-monitor/handoff.json --monitor-config @ROOT@/watchlist.json
+Restart=on-failure
+RestartSec=10
+UMask=0077
+
+[Install]
+WantedBy=default.target
