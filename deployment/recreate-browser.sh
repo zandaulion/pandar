@@ -6,14 +6,18 @@
 # be re-validated from the phone afterwards. Chromium and its profile stay unchanged.
 set -eu
 cd "$(dirname "$0")/.."
+# PANDAR_IMAGE picks the image, e.g. PANDAR_IMAGE=ghcr.io/zandaulion/pandar:0.1.0; otherwise the current one is kept.
 if podman container exists pandar-browser; then
-  image=$(podman inspect pandar-browser --format '{{.ImageName}}')
+  image=${PANDAR_IMAGE:-$(podman inspect pandar-browser --format '{{.ImageName}}')}
   systemctl --user stop pandar-browser.service 2>/dev/null || true
   podman rm pandar-browser
 else
-  # First install: build the browser image from this checkout.
-  image=localhost/pandar:latest
-  podman build -t "$image" -f Dockerfile .
+  # First install: the published image, or one built from this checkout with PANDAR_IMAGE=localhost/pandar:latest.
+  image=${PANDAR_IMAGE:-ghcr.io/zandaulion/pandar:latest}
+  case "$image" in
+    localhost/*) podman build -t "$image" -f Dockerfile . ;;
+    *) podman pull "$image" ;;
+  esac
   mkdir -p "$HOME/.local/state/emag-monitor/handoff"
 fi
 # The image runs as uid 1000; keep-id maps your user to it, so it owns the profile on the host.
