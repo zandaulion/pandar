@@ -23,8 +23,11 @@ function renderProducts() {
   if (!state.catalog) return;
   const term = $('search').value.toLocaleLowerCase();
   const category = $('category').value;
+  const hiddenIds = new Set(state.catalog.hidden || []);
+  const showHidden = $('show-hidden').checked;
+  // Hidden products leave Explore; the shortlist keeps whatever you starred.
   let products = state.catalog.products.filter(p =>
-    (state.tab !== 'saved' || state.saved.has(p.product_id)) &&
+    (state.tab === 'saved' ? state.saved.has(p.product_id) : showHidden || !hiddenIds.has(p.product_id)) &&
     (!category || p.watches.includes(category)) &&
     (!$('verified').checked || (category ? p.verified_watches.includes(category) : p.verified_watches.length)) &&
     `${p.name} ${p.seller || ''}`.toLocaleLowerCase().includes(term));
@@ -33,14 +36,18 @@ function renderProducts() {
   if (sort === 'drop') products.sort((a, b) => (b.drop_percent ?? -Infinity) - (a.drop_percent ?? -Infinity));
   if (sort === 'name') products.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
   $('result-count').textContent = `${products.length} products`;
-  $('browse-count').textContent = state.catalog.products.length;
+  $('browse-count').textContent = state.catalog.products.filter(p => !hiddenIds.has(p.product_id)).length;
+  const hiddenCount = state.catalog.products.filter(p => hiddenIds.has(p.product_id)).length;
+  $('show-hidden-field').hidden = state.tab === 'saved' || !hiddenCount;
+  $('hidden-count').textContent = hiddenCount;
   $('saved-count').textContent = state.saved.size;
   $('list-heading').textContent = state.tab === 'saved' ? 'The ones worth coming back to' : 'A closer look at your watchlist';
   $('products').innerHTML = products.slice(0, state.limit).map(p => {
     const saved = state.saved.has(p.product_id);
+    const isHidden = hiddenIds.has(p.product_id);
     const listing = p.source === 'listing';
     const url = externalURL(p.url);
-    return `<article class="product"><div class="product-top"><span class="product-symbol" aria-hidden="true">${p.watches.some(w => /dyson/.test(w)) ? '⌁' : p.watches.some(w => /mini/.test(w)) ? '▤' : '↘'}</span><button class="bookmark ${saved ? 'saved' : ''}" data-save="${esc(p.product_id)}" aria-label="${saved ? 'Remove from' : 'Add to'} shortlist: ${esc(p.name)}" aria-pressed="${saved}">${saved ? '★' : '☆'}</button></div><div class="product-body"><div class="category-label">${esc(p.watches.map(watchLabel).join(' · ') || 'Other observations')}</div><h3>${esc(p.name || p.product_id)}</h3><div class="seller">${listing ? 'Category listing · seller unconfirmed' : esc(p.seller || 'Seller unconfirmed')}</div><div class="price-line"><span class="price">${formatter.format(p.price)} <span class="currency">${esc(p.currency)}</span></span>${p.drop_percent > 0 ? `<span class="drop">↘ ${p.drop_percent.toFixed(1)}%</span>` : ''}</div><p class="baseline">${p.baseline ? `Earlier low ${money(p.baseline, esc(p.currency))}` : 'No earlier comparable price'} · ${esc(ago(p.observed))}</p><div class="badges"><span class="badge ${listing ? '' : 'good'}">${listing ? 'Listing price' : 'Product observation'}</span>${p.verified_watches.length ? '<span class="badge good">Verified match</span>' : '<span class="badge">Eligibility unverified / stale</span>'}${!listing ? `<span class="badge">${esc(p.stock === 'InStock' ? 'In stock when checked' : p.stock === 'OutOfStock' ? 'Out of stock when checked' : p.stock || 'Stock unknown')}</span>` : ''}</div></div><div class="product-bottom"><button data-history="${esc(p.product_id)}">◷ Price history</button>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">View on eMAG ↗</a>` : ''}</div></article>`;
+    return `<article class="product${isHidden ? ' is-hidden' : ''}"><div class="product-top"><span class="product-symbol" aria-hidden="true">${p.watches.some(w => /dyson/.test(w)) ? '⌁' : p.watches.some(w => /mini/.test(w)) ? '▤' : '↘'}</span><button class="bookmark ${saved ? 'saved' : ''}" data-save="${esc(p.product_id)}" aria-label="${saved ? 'Remove from' : 'Add to'} shortlist: ${esc(p.name)}" aria-pressed="${saved}">${saved ? '★' : '☆'}</button></div><div class="product-body"><div class="category-label">${esc(p.watches.map(watchLabel).join(' · ') || 'Other observations')}</div><h3>${esc(p.name || p.product_id)}</h3><div class="seller">${listing ? 'Category listing · seller unconfirmed' : esc(p.seller || 'Seller unconfirmed')}</div><div class="price-line"><span class="price">${formatter.format(p.price)} <span class="currency">${esc(p.currency)}</span></span>${p.drop_percent > 0 ? `<span class="drop">↘ ${p.drop_percent.toFixed(1)}%</span>` : ''}</div><p class="baseline">${p.baseline ? `Earlier low ${money(p.baseline, esc(p.currency))}` : 'No earlier comparable price'} · ${esc(ago(p.observed))}</p><div class="badges"><span class="badge ${listing ? '' : 'good'}">${listing ? 'Listing price' : 'Product observation'}</span>${p.verified_watches.length ? '<span class="badge good">Verified match</span>' : '<span class="badge">Eligibility unverified / stale</span>'}${!listing ? `<span class="badge">${esc(p.stock === 'InStock' ? 'In stock when checked' : p.stock === 'OutOfStock' ? 'Out of stock when checked' : p.stock || 'Stock unknown')}</span>` : ''}</div></div><div class="product-bottom"><button data-history="${esc(p.product_id)}">◷ Price history</button><button class="hide-product" data-hide="${esc(p.product_id)}" data-hidden="${isHidden}" aria-label="${isHidden ? 'Show again in Explore' : 'Hide from Explore'}: ${esc(p.name)}">${isHidden ? 'Show again' : 'Hide'}</button>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">View on eMAG ↗</a>` : ''}</div></article>`;
   }).join('') || '<p class="empty">No products here yet. Try a different filter or add products to your shortlist.</p>';
   $('more').hidden = products.length <= state.limit;
 }
@@ -176,7 +183,28 @@ $('products').addEventListener('click', event => {
   }
   const history = event.target.closest('[data-history]');
   if (history) openHistory(history.dataset.history);
+  const hide = event.target.closest('[data-hide]');
+  if (hide) setHidden(hide.dataset.hide, hide.dataset.hidden !== 'true');
 });
+let undoTimer;
+async function setHidden(id, hidden, undo = true) {
+  const product = state.catalog?.products.find(p => p.product_id === id);
+  try {
+    const response = await fetch('/api/hidden', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Price-Watch': '1'},
+      body: JSON.stringify({product_id: id, hidden, name: product?.name || ''}), signal: AbortSignal.timeout(15000)});
+    if (response.status === 401) return showGate();
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error);
+    state.catalog.hidden = data.hidden;
+    try { localStorage.setItem(storageKey('snapshot'), JSON.stringify({catalog: state.catalog, health: state.health})); } catch {}
+    renderProducts();
+    if (!undo) { $('undo-toast').hidden = true; return; }
+    $('undo-message').textContent = hidden ? 'Hidden from Explore.' : 'Back in Explore.';
+    $('undo-action').onclick = () => setHidden(id, !hidden, false);
+    $('undo-toast').hidden = false;
+    clearTimeout(undoTimer); undoTimer = setTimeout(() => { $('undo-toast').hidden = true; }, 6000);
+  } catch { notice('Could not change this product while offline. Try again when connected.'); }
+}
 document.querySelectorAll('[data-tab]').forEach(button => button.addEventListener('click', () => {
   state.tab = button.dataset.tab; state.limit = 24;
   $('dashboard').dataset.tab = state.tab;
@@ -187,7 +215,7 @@ document.querySelectorAll('[data-tab]').forEach(button => button.addEventListene
   $('buy-view').hidden = state.tab !== 'buy';
   renderProducts(); renderHealth();
 }));
-['search', 'category', 'sort', 'verified'].forEach(id => $(id).addEventListener(id === 'search' ? 'input' : 'change', () => { state.limit = 24; renderProducts(); }));
+['search', 'category', 'sort', 'verified', 'show-hidden'].forEach(id => $(id).addEventListener(id === 'search' ? 'input' : 'change', () => { state.limit = 24; renderProducts(); }));
 $('more').addEventListener('click', () => { state.limit += 24; renderProducts(); });
 $('refresh').addEventListener('click', refresh);
 $('series').addEventListener('change', drawHistory);

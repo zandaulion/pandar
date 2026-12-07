@@ -21,6 +21,7 @@ from .web_access import Access, AccessError, COOKIE, MAX_AGE, TTL_DAYS
 from .configuration import CategoryStore, CategoryError, CategoryConflict, load_config, snapshot
 from .autobuy import TargetError
 from .buy_store import BuyConflict, BuyStore
+from . import hidden
 
 # A checkout keeps pwa/ next to the package; an installed wheel carries a copy inside it.
 _CHECKOUT_ASSETS = Path(__file__).resolve().parents[1] / 'pwa'
@@ -281,6 +282,20 @@ class Handler(BaseHTTPRequestHandler):
         except TargetError as error:
             return self.json(400, {'error': str(error)})
 
+    def hidden_request(self):
+        if not self.device():
+            return self.json(401, {'error': 'This device needs an invitation.'})
+        if self.command != 'POST':
+            return self.json(404, {'error': 'Not found'})
+        if self.headers.get('X-Price-Watch') != '1':
+            return self.json(403, {'error': 'Use the app to hide products.'})
+        body = self.body(max_bytes=2048)
+        try:
+            ids = hidden.change(self.current_config(), body.get('product_id'), body.get('hidden'), body.get('name'))
+        except ValueError as error:
+            return self.json(400, {'error': str(error)})
+        return self.json(200, {'hidden': ids})
+
     def learn_public_url(self):
         host = self.headers.get('X-Forwarded-Host', '')
         candidate = urlsplit('https://' + host)
@@ -338,6 +353,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.category_request(target.path)
         if target.path == '/api/buy' or target.path.startswith('/api/buy/'):
             return self.buy_request(target.path)
+        if target.path == '/api/hidden':
+            return self.hidden_request()
         if self.command == 'POST':
             if target.path != '/api/invites/redeem':
                 return self.json(404, {'error': 'Not found'})
@@ -367,6 +384,8 @@ class Handler(BaseHTTPRequestHandler):
                 with closing(connect(self.server.database)) as db:
                     db.execute('BEGIN')
                     payload = catalog(db, self.current_config()) if target.path == '/api/catalog' else history(db, parse_qs(target.query).get('product', [''])[0])
+                if target.path == '/api/catalog':
+                    payload['hidden'] = sorted(hidden.read(self.current_config()))
                 return self.json(200, payload)
             return self.json(404, {'error': 'Not found'})
         allowed = {'/': 'index.html', '/index.html': 'index.html', '/activate': 'index.html',

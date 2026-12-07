@@ -2,6 +2,13 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Added
+
+- Hide individual products from Explore, with Undo and a **Show hidden** filter. Hidden products are stored on
+  the server, so every invited device sees the same list; scans and alerts are not affected.
+
 ## 0.1.0 (2026-12-07)
 
 First public release.
