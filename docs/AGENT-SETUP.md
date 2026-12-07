@@ -63,7 +63,7 @@ with Ctrl+C.
 ```sh
 git clone --depth 1 https://github.com/zandaulion/pandar ~/pandar
 cd ~/pandar
-docker pull ghcr.io/zandaulion/pandar:latest          # or a version, e.g. :0.1.0
+docker pull ghcr.io/zandaulion/pandar:latest          # or a version, e.g. :0.2.0
 ```
 
 The image is about 1.3 GB unpacked (around 550 MB to download). Pin the version the person wants with
