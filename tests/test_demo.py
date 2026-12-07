@@ -27,6 +27,7 @@ class DemoTests(unittest.TestCase):
             targets = autobuy.load_targets(config, include_paused=True)
             self.assertEqual(len(targets), 4)
             self.assertEqual(Path(config['buy']['targets_file']).parent, Path(tmp))
+            self.assertEqual(Path(config['monitoring']['hidden_products_file']).parent, Path(tmp))
 
     def test_invite_flag_prints_a_code_that_redeems(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -33,6 +33,8 @@ def build(directory, now=None, seed=7):
     example = json.loads((source if source.exists() else here.parent / '_assets' / 'watchlist.example.json').read_text())
     example['monitoring']['category_overrides_file'] = str(root / 'categories.json')
     example['buy']['targets_file'] = str(root / 'buy-targets.json')
+    # Every writable file of the demo lives in its own folder, never in the real state directory.
+    example['monitoring']['hidden_products_file'] = str(root / 'hidden.json')
     config = root / 'watchlist.json'
     config.write_text(json.dumps(example, indent=2))
     database = root / 'prices.sqlite3'

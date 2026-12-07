@@ -191,6 +191,25 @@ $('products').addEventListener('click', event => {
   const hide = event.target.closest('[data-hide]');
   if (hide) setHidden(hide.dataset.hide, hide.dataset.hidden !== 'true');
 });
+let undoTimer;
+async function setHidden(id, hidden, undo = true) {
+  const product = state.catalog?.products.find(p => p.product_id === id);
+  try {
+    const response = await fetch('/api/hidden', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Price-Watch': '1'},
+      body: JSON.stringify({product_id: id, hidden, name: product?.name || ''}), signal: AbortSignal.timeout(15000)});
+    if (response.status === 401) return showGate();
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error);
+    state.catalog.hidden = data.hidden;
+    try { localStorage.setItem(storageKey('snapshot'), JSON.stringify({catalog: state.catalog, health: state.health})); } catch {}
+    renderProducts();
+    if (!undo) { $('undo-toast').hidden = true; return; }
+    $('undo-message').textContent = hidden ? 'Hidden from Explore.' : 'Back in Explore.';
+    $('undo-action').onclick = () => setHidden(id, !hidden, false);
+    $('undo-toast').hidden = false;
+    clearTimeout(undoTimer); undoTimer = setTimeout(() => { $('undo-toast').hidden = true; }, 6000);
+  } catch { notice('Could not change this product while offline. Try again when connected.'); }
+}
 // Only the tab bar's buttons: the dashboard carries data-view, never data-tab, so a click elsewhere cannot switch tabs.
 document.querySelectorAll('.tabs [data-tab]').forEach(button => button.addEventListener('click', () => {
   state.tab = button.dataset.tab; state.limit = 24;

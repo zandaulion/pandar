@@ -28,5 +28,7 @@ jobs:
           node-version: '24'
       # Exactly the versions in uv.lock. The suite uses fakes: no browser download, no eMAG requests.
       - run: python -m pip install uv && uv sync --frozen
+      # Chromium for the browser smoke tests, which click through the demo and fail on any page error.
+      - run: uv run --frozen playwright install --with-deps chromium
       - run: uv run --frozen python -m unittest discover -s tests -v
       - run: for f in pwa/*.js handoff/app.js; do node --check "$f"; done

@@ -2,7 +2,20 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
-## 0.2.0 (2026-12-07)
+## 0.2.1 (2026-12-08)
+
+### Fixed
+
+- **Hide** in Explore did nothing in 0.2.0: merging the Show more fix removed the function that saves a hidden
+  product. 0.2.0 was not published as an image or release; use 0.2.1.
+- The demo wrote hidden products into the real hidden list instead of its own folder.
+
+### Added
+
+- Browser smoke tests in CI: the demo is clicked through in Chromium (Hide and Undo, Auto-buy from Explore, tab
+  switching) and any page error fails the build.
+
+## 0.2.0 (2026-12-07, not released)
 
 ### Fixed
 
