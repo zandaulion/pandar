@@ -142,7 +142,7 @@ class SprintTests(unittest.TestCase):
         results = autobuy.sprint_once(config(), db, targets, fetch=fetch, parse=lambda html, url: ([offer()], []),
                                       cart=cart, notify=notify, live=False, now=NOW)
         self.assertEqual(fetched, [URL])
-        self.assertEqual(results, [{'target': 'synthetic-vacuum', 'outcome': 'eligible', 'price': 1899.99}])
+        self.assertEqual(results, [{'target': 'synthetic-vacuum', 'outcome': 'eligible', 'price': 1899.99, 'unit_price': None, 'unit_name': None}])
         cart.assert_not_called()
         notify.assert_not_called()
 
@@ -609,3 +609,85 @@ class NoLimitWishlistTests(unittest.TestCase):
         self.assertEqual(self.check('1849.00', 720), 'wishlist alert sent')
         self.assertEqual(self.check('1849.00', 1080), 'eligible')  # same low again
         self.assertEqual(self.sent, ['Wishlist new low: Synthetic vacuum'])  # resealed offers need their own limit
+
+
+FAIRY = 'Voucher -30% Extra XMAS Deals Cumpara de peste 100 Lei din campanie Vezi produse'
+
+
+class PromotionTests(unittest.TestCase):
+    """Unit prices and campaign vouchers: read from the page, estimated, and alerted, never bought."""
+
+    def setUp(self):
+        self.db = memory()
+        self.sent = []
+
+    def notify(self, cfg, title, body, link=None, *, priority=None, actions=None):
+        self.sent.append((title, body))
+
+    def test_unit_price_and_vouchers_are_parsed(self):
+        html = '<p class="x">Pret/capsula: 1<sup><small class="mf-decimal">,</small>31</sup> Lei</p>'
+        self.assertEqual(autobuy.unit_price(html), (1.31, 'capsula'))
+        self.assertEqual(autobuy.unit_price('<p>Preț/calitate super!</p>'), (None, None))
+        v = autobuy.parse_voucher(FAIRY)
+        self.assertEqual((v['percent'], v['amount'], v['threshold'], v['up_to']), (30, None, 100.0, False))
+        fixed = autobuy.parse_voucher('Voucher -50 Lei la comenzi de peste 1.000 Lei')
+        self.assertEqual((fixed['percent'], fixed['amount'], fixed['threshold']), (None, 50.0, 1000.0))
+        up_to = autobuy.parse_voucher('Voucher pana la 40% extra Ziua eMAG')
+        self.assertTrue(up_to['up_to'])
+        self.assertIsNone(autobuy.voucher_estimate(100, 1, up_to))
+
+    def test_estimate_buys_enough_packs_for_the_threshold(self):
+        e = autobuy.voucher_estimate(96.99, 1.31, autobuy.parse_voucher(FAIRY))
+        self.assertEqual(e, {'packs': 2, 'total': 193.98, 'paid': 135.79, 'per_pack': 67.89, 'per_unit': 0.92})
+        self.assertEqual(autobuy.voucher_estimate(120.0, None, autobuy.parse_voucher(FAIRY))['packs'], 1)
+        self.assertIsNone(autobuy.voucher_estimate(10.0, None, autobuy.parse_voucher(FAIRY)))  # 10 packs: too many
+        fixed = autobuy.voucher_estimate(600.0, 6.0, autobuy.parse_voucher('Voucher -50 Lei peste 1.000 Lei'))
+        self.assertEqual((fixed['packs'], fixed['paid'], fixed['per_pack'], fixed['per_unit']), (2, 1150.0, 575.0, 5.75))
+
+    def test_unit_limit_works_alongside_the_price_limit(self):
+        t = target(max_unit_price_ron=1.2)
+        self.assertEqual(autobuy.choose([offer(unit_price=1.31)], t), (None, 'above unit limit'))
+        self.assertEqual(autobuy.choose([offer()], t), (None, 'unit price not shown'))
+        self.assertIsNone(autobuy.choose([offer(unit_price=1.1)], t)[1])
+        self.assertEqual(autobuy.choose([offer(price=2100, unit_price=1.1)], t), (None, 'above limit'))
+
+    def run_pass(self, mode='cart', price='96.99', vouchers=(FAIRY,), now=NOW, **limits):
+        from emag_monitor.__main__ import parse
+        html = PRODUCT_HTML.replace('"1899.99"', f'"{price}"') + '<p>Pret/capsula: 1<sup><small>,</small>31</sup> Lei</p>'
+        cart = MagicMock(return_value={'ok': True})
+        t = target(mode=mode, vouchers=True, **limits)
+        result = autobuy.sprint_once(config(), self.db, [t], fetch=None, parse=parse, cart=cart, notify=self.notify, live=True, now=now,
+                                     promotions=lambda url: {'ok': True, 'html': html, 'vouchers': list(vouchers)})[0]
+        return result, cart
+
+    def test_voucher_alerts_when_it_brings_the_price_within_limits_but_never_carts(self):
+        result, cart = self.run_pass(max_price_ron=80, max_unit_price_ron=1.0)
+        self.assertEqual(result['outcome'], 'above limit')
+        self.assertEqual((result['unit_price'], result['vouchers'][0]['estimate']['per_unit']), (1.31, 0.92))
+        cart.assert_not_called()
+        title, body = self.sent[0]
+        self.assertEqual(title, 'With a voucher: Synthetic vacuum at 67.89 RON')
+        self.assertIn('2 × 96.99 = 193.98 RON → 135.79 RON', body)
+        self.assertIn('0.92 RON per capsula', body)
+        self.assertEqual(self.run_pass(max_price_ron=80, max_unit_price_ron=1.0)[0]['voucher_alerts'], 0)  # once
+        self.run_pass(price='90.00', max_price_ron=80, max_unit_price_ron=1.0)
+        self.assertEqual(len(self.sent), 2)  # again only when cheaper
+
+    def test_no_voucher_alert_when_it_still_misses_a_limit_or_the_plain_price_already_fits(self):
+        self.run_pass(max_price_ron=80, max_unit_price_ron=0.8)   # 0.92 per capsule is still too much
+        self.run_pass(max_price_ron=60)                            # 67.89 per pack is still too much
+        self.assertEqual(self.sent, [])
+        result, cart = self.run_pass(max_price_ron=100)            # plain price fits: the normal cart path runs
+        cart.assert_called_once()
+        self.assertNotIn('voucher_alerts', result)
+
+    def test_wishlist_check_alerts_on_vouchers_too(self):
+        from emag_monitor.__main__ import parse
+        html = PRODUCT_HTML.replace('"1899.99"', '"96.99"') + '<p>Pret/capsula: 1<sup><small>,</small>31</sup> Lei</p>'
+        t = target(enabled=False, slow_check=True, vouchers=True, max_price_ron=80)
+        result = autobuy.slow_once(config(), self.db, t, fetch=None, parse=parse, notify=self.notify, live=True, now=NOW,
+                                   promotions=lambda url: {'ok': True, 'html': html, 'vouchers': [FAIRY]})
+        self.assertEqual(result['outcome'], 'above limit')
+        self.assertEqual([title for title, _ in self.sent], ['With a voucher: Synthetic vacuum at 67.89 RON'])
+        extra = json.loads(self.db.execute("SELECT extra FROM buy_checks WHERE target_id='synthetic-vacuum'").fetchone()[0])
+        self.assertEqual(extra['unit_price'], 1.31)

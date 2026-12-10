@@ -274,6 +274,25 @@ async def await_outcome(browser, evidence, wait_seconds=180):
             else 'no confirmation page appeared; check the eMAG app before trying again'}
 
 
+READ_PROMOTIONS = '''() => [...new Set([...document.querySelectorAll('.js-vcr-voucher-placeholder, .js-vcr-vouchers-carousel')]
+  .map(el => el.innerText.replace(/\\s+/g, ' ').trim()).filter(Boolean))]'''
+
+
+async def read_promotions(browser, args, evidence, memory=None):
+    """Read-only: open a product page, let its scripts fill the voucher box, and return what it shows."""
+    html = await browser.fetch(args['url'])
+    # Poll with evaluate: a page's content security policy can forbid wait_for_function's string evaluation.
+    for _ in range(16):
+        found = await browser.page.evaluate(
+            "() => [...document.querySelectorAll('.js-vcr-voucher-placeholder')].some(el => el.innerText.trim())")
+        if found:
+            break
+        await browser.page.wait_for_timeout(500)
+    await screenshot(browser, evidence, 'promotions')
+    # The HTML is the server-rendered page, so one read serves both the offer and its vouchers.
+    return {'ok': True, 'html': html, 'vouchers': await browser.page.evaluate(READ_PROMOTIONS)}
+
+
 def validate(name, data):
     """Check a step's arguments before the gateway takes the browser. Raises ValueError."""
     if name == 'add_to_cart':
@@ -317,10 +336,15 @@ def validate(name, data):
         if not isinstance(token, str) or not 10 <= len(token) <= 64:
             raise ValueError('A confirmation token is required.')
         return {'token': token, 'label': 'order'}
+    if name == 'read_promotions':
+        url = data.get('url')
+        if not (isinstance(url, str) and emag_url(url) and '/pd/' in url):
+            raise ValueError('An eMAG product URL is required.')
+        return {'url': url.split('?')[0], 'label': 'promotions-' + product_identity(url)}
     if name == 'pending_order':
         return {'label': 'pending'}
     raise ValueError('Unknown buying step.')
 
 
 STEPS = {'add_to_cart': add_to_cart, 'snapshot': snapshot, 'prepare_order': prepare_order,
-         'pending_order': pending_order, 'place_order': place_order}
+         'pending_order': pending_order, 'place_order': place_order, 'read_promotions': read_promotions}

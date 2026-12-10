@@ -63,8 +63,13 @@ def build(directory, now=None, seed=7):
                        (target, 'demo', 'DEMO', price, 'eMAG', action, None, (now - timedelta(minutes=minutes)).isoformat()))
         for target, price, outcome, hours in (('demo-phone', 4199.99, 'above limit', 2), ('demo-airfryer', 949.0, 'above limit', 2),
                                               ('demo-tv', 3899.0, 'eligible', 2), ('demo-pc', 2459.0, 'carted', 0.05)):
-            db.execute('INSERT OR REPLACE INTO buy_checks VALUES (?,?,?,?,?)',
+            db.execute('INSERT OR REPLACE INTO buy_checks (target_id, checked, outcome, price, resealed) VALUES (?,?,?,?,?)',
                        (target, (now - timedelta(hours=hours)).isoformat(), outcome, price, '[]'))
+        # One example of a unit price and a campaign voucher (pandar's own estimate, as the checker stores it).
+        voucher = autobuy.parse_voucher('Voucher -30% Extra Example Deals Cumpara de peste 1.000 Lei din campanie')
+        db.execute('UPDATE buy_checks SET extra=? WHERE target_id=?', (json.dumps({
+            'unit_price': 9.49, 'unit_name': 'portie', 'vouchers': [{**voucher, 'estimate': autobuy.voucher_estimate(949.0, 9.49, voucher)}]}),
+            'demo-airfryer'))
         db.commit()
     targets = {'checkout': {'shipping_method': 'personal', 'pickup_point': 'easybox Example 1', 'payment_method': 'card',
                             'card_last4': '1111', 'max_extra_ron': 25},

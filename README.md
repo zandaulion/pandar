@@ -34,6 +34,9 @@ theme, and alerts through [ntfy](https://ntfy.sh).
   (passive monitoring that still adds to your cart, with a push, at your price), **Wishlist** (every six hours, alert
   only, so you know the real price before a campaign) or **Paused**. Explore cards have an **Auto-buy** button, and
   **Buy all** switches the whole list on when a campaign starts.
+- **Price per unit and vouchers.** Limit a product by price per capsule, wash or kilogram as well as by total price,
+  and let Pândar read campaign vouchers ("−30% over 100 lei"), work out how many packs reach the threshold, and alert
+  when the effective price meets your limits.
 - **Resealed offers.** eMAG's *Resigilate* offers are read from the product page and alerted with their
   own price limit.
 - **Price history** for every product and seller, kept in a local SQLite file.

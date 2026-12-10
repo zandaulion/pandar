@@ -80,6 +80,9 @@ class CheckoutCheckTests(unittest.TestCase):
                 checkout.validate('prepare_order', {**base, **bad})
         with self.assertRaises(ValueError):
             checkout.validate('place_order', {'token': 'short'})
+        self.assertEqual(checkout.validate('read_promotions', {'url': URL + '?utm_source=x'})['url'], URL)
+        with self.assertRaises(ValueError):
+            checkout.validate('read_promotions', {'url': 'https://www.emag.ro/search/x'})
 
 
 class FakeLocator:

@@ -41,6 +41,13 @@ challenge, never retries through one and never switches to another browser or ro
 - **Resealed offers** are not in the structured data. They are read from the page's *Resigilate* panel, one
   per grade.
 
+- **Unit prices and vouchers.** The unit price ("Preț/capsulă") is in the server-rendered page. Campaign vouchers
+  are not: the page's scripts fill them in, so a product with `vouchers` is read through the saved browser's
+  read-only `read_promotions` step, which waits for the voucher box and returns its text with the page. From
+  "−30% over 100 lei" Pândar works out the packs needed to pass the threshold (at most six) and the effective price
+  per pack and per unit; when that meets `max_price_ron` and `max_unit_price_ron`, it alerts. Vouchers never trigger
+  the cart: their real conditions (caps, one-time use, Genius) are not all on the page.
+
 Every reading goes into `price_history`, including rejected offers, so the history shows what was actually
 seen. The fast loop writes a row only when a price or stock changes, or hourly.
 

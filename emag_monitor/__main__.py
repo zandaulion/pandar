@@ -602,10 +602,22 @@ def main():
         prepare = lambda target, expected: step('prepare_order', {'url': target['product_url'], 'max_price_ron': target['max_price_ron'],
                                                                   'allowed_sellers': target['allowed_sellers'], 'title': target['label'],
                                                                   'expected': expected})
+        from .errors import PageCoverageFailure
+
+        def promotions(url):
+            # The product page after its scripts ran: the HTML plus the voucher box, from one read.
+            result = step('read_promotions', {'url': url}, timeout=120)
+            if result.get('ok'):
+                return result
+            if result.get('status') == 423 or 'paused' in str(result.get('detail', '')):
+                raise AccessFailure(result.get('detail') or 'Saved browser is paused', retryable=False)
+            if result.get('retryable'):
+                raise AccessFailure(result.get('detail') or 'Temporary browser failure', retryable=True)
+            raise PageCoverageFailure(result.get('detail') or 'Product page unreadable')
         with closing(database(args.database)) as db:
             return run_sprint(args.config, db, load_config=load_config, fetch=lambda url: fetch(url, 'handoff'), parse=parse,
                               ready=ready, notify=notify, live=args.notify, once=args.once, cart=cart, prepare=prepare,
-                              confirm_origin=config_origin)
+                              confirm_origin=config_origin, promotions=promotions)
     if args.command == 'schedule':
         with closing(database(args.database)) as db:
             return run_schedule(args, db)

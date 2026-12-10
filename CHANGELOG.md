@@ -2,6 +2,16 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Added
+
+- A price limit per unit (capsule, wash, kilogram… as eMAG shows it), alongside the total price limit; both must be met.
+- Voucher-aware alerts: with **Check vouchers** on, the check reads campaign vouchers such as "−30% over 100 lei"
+  from the product page, works out how many packs reach the threshold, and alerts when the effective price per pack
+  and per unit meets your limits. Alerts only; nothing is added to the cart for a voucher. Cards show the unit price
+  and each voucher's estimate.
+
 ## 0.3.0 (2026-12-10)
 
 ### Added

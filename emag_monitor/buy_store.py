@@ -19,7 +19,7 @@ class BuyConflict(TargetError):
 
 
 TARGET_FIELDS = {'label', 'product_url', 'mode', 'max_price_ron', 'emag_only', 'resealed', 'resealed_max_price_ron',
-                 'armed_from', 'armed_until', 'enabled', 'slow_check', 'interval_minutes'}
+                 'armed_from', 'armed_until', 'enabled', 'slow_check', 'interval_minutes', 'max_unit_price_ron', 'vouchers'}
 CHECKOUT_FIELDS = {'shipping_method', 'pickup_point', 'payment_method', 'card_last4', 'max_extra_ron'}
 
 
@@ -45,11 +45,13 @@ def edited(existing, changes):
         target['product_url'] = target['product_url'].split('?')[0].split('#')[0]
     if 'label' in changes and not 0 < len(target['label']) <= 80:
         raise TargetError('Give the product a short name.')
-    for key in ('mode', 'max_price_ron', 'resealed', 'enabled', 'slow_check'):
+    for key in ('mode', 'max_price_ron', 'resealed', 'enabled', 'slow_check', 'max_unit_price_ron', 'vouchers'):
         if key in changes:
             target[key] = changes[key]
     if target.get('max_price_ron') == '':
         target.pop('max_price_ron', None)  # No limit: allowed for Wishlist and Paused only (checked by validate).
+    if target.get('max_unit_price_ron') in ('', None):
+        target.pop('max_unit_price_ron', None)
     if not isinstance(target.get('enabled', True), bool):
         raise TargetError('Enabled must be on or off.')
     if 'interval_minutes' in changes:
@@ -91,6 +93,7 @@ def public(target, zone, now, slow=None, hours=6):
                      else 'ended' if checked['armed_until'] and now > checked['armed_until'] else 'open',
             'slow_check': checked['slow_check'], 'last_slow_check': slow,
             'interval_minutes': checked['interval_minutes'],
+            'max_unit_price_ron': checked['max_unit_price_ron'], 'vouchers': checked['vouchers'],
             'next_slow_check': (max(now, datetime.fromisoformat(slow['checked']) + pace).isoformat()
                                 if slow else now.isoformat()) if pace else None}
 
@@ -133,10 +136,13 @@ class BuyStore:
             return {}
         try:
             with closing(sqlite3.connect(f'file:{self.database}?mode=ro', uri=True)) as db:
-                rows = db.execute('SELECT target_id, checked, outcome, price, resealed FROM buy_checks').fetchall()
+                columns = {row[1] for row in db.execute('PRAGMA table_info(buy_checks)')}
+                extra = ', extra' if 'extra' in columns else ', NULL'
+                rows = db.execute('SELECT target_id, checked, outcome, price, resealed' + extra + ' FROM buy_checks').fetchall()
         except sqlite3.Error:
             return {}
-        return {row[0]: {'checked': row[1], 'outcome': row[2], 'price': row[3], 'resealed': json.loads(row[4] or '[]')} for row in rows}
+        return {row[0]: {'checked': row[1], 'outcome': row[2], 'price': row[3], 'resealed': json.loads(row[4] or '[]'),
+                         **json.loads(row[5] or '{}')} for row in rows}
 
     def events(self, limit=40):
         if not self.database:

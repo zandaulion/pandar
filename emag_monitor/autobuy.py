@@ -1,5 +1,7 @@
 """Armed buy targets: fast product checks and add-to-cart through the saved browser."""
+import hashlib
 import json
+import math
 import random
 import re
 import sys
@@ -66,6 +68,12 @@ def validate(target, zone):
     interval = target.get('interval_minutes')
     if interval is not None and (isinstance(interval, bool) or not isinstance(interval, int) or not 60 <= interval <= 1440):
         raise TargetError(f'{ident}: interval_minutes must be between 60 and 1440, or empty for about every 30 seconds.')
+    unit_limit = target.get('max_unit_price_ron')
+    if unit_limit is not None and (isinstance(unit_limit, bool) or not isinstance(unit_limit, (int, float)) or not 0 < unit_limit < 100_000):
+        raise TargetError(f'{ident}: max_unit_price_ron must be a positive number.')
+    vouchers = target.get('vouchers', False)
+    if not isinstance(vouchers, bool):
+        raise TargetError(f'{ident}: vouchers must be true or false.')
     slow = target.get('slow_check', False)
     if not isinstance(slow, bool):
         raise TargetError(f'{ident}: slow_check must be true or false.')
@@ -83,7 +91,8 @@ def validate(target, zone):
             'product_id': product_identity(url), 'max_price_ron': None if price is None else float(price), 'allowed_sellers': sellers,
             'mode': target.get('mode', 'notify'), 'enabled': target.get('enabled', True) is True,
             'armed_from': start, 'armed_until': end, 'resealed': resealed, 'resealed_max_price_ron': None if resealed_limit is None else float(resealed_limit),
-            'slow_check': slow, 'interval_minutes': interval}
+            'slow_check': slow, 'interval_minutes': interval,
+            'max_unit_price_ron': None if unit_limit is None else float(unit_limit), 'vouchers': vouchers}
 
 
 def private_file(config):
@@ -148,6 +157,12 @@ def choose(offers, target):
         return None, 'seller not allowed'
     if target['max_price_ron'] is not None and offer['price'] > target['max_price_ron']:
         return None, 'above limit'
+    if target.get('max_unit_price_ron') is not None:
+        # Alongside the price limit: both must hold. A page without a unit price cannot meet a unit limit.
+        if offer.get('unit_price') is None:
+            return None, 'unit price not shown'
+        if offer['unit_price'] > target['max_unit_price_ron']:
+            return None, 'above unit limit'
     return offer, None
 
 
@@ -158,6 +173,8 @@ def initialize(db):
     db.execute('CREATE INDEX IF NOT EXISTS buy_events_arm ON buy_events(arm_key, action)')
     db.execute('''CREATE TABLE IF NOT EXISTS buy_checks (
         target_id TEXT PRIMARY KEY, checked TEXT NOT NULL, outcome TEXT, price REAL, resealed TEXT)''')
+    if 'extra' not in {row[1] for row in db.execute('PRAGMA table_info(buy_checks)')}:
+        db.execute('ALTER TABLE buy_checks ADD COLUMN extra TEXT')  # unit price and voucher estimates, as JSON
     db.commit()
 
 
@@ -176,6 +193,100 @@ def last(db, target, actions):
 
 def carts_since(db, since):
     return db.execute("SELECT COUNT(*) FROM buy_events WHERE action='carted' AND created>=?", (since.isoformat(),)).fetchone()[0]
+
+
+def unit_price(html):
+    """eMAG's server-rendered unit price, e.g. 'Pret/capsula: 1,31 Lei' -> (1.31, 'capsula'); (None, None) if absent."""
+    match = re.search(r'Pre[tț]\s*/\s*([A-Za-zăâîșțĂÂÎȘȚ]+)\s*:', html or '')
+    if not match:
+        return None, None
+    window = re.sub(r'<[^>]+>', ' ', html[match.end():match.end() + 300])
+    value = re.search(r'(\d{1,3}(?:\.\d{3})*|\d+)\s*,\s*(\d{2})', window)
+    if not value:
+        return None, None
+    return round(int(value[1].replace('.', '')) + int(value[2]) / 100, 2), match[1].lower()
+
+
+def parse_voucher(text):
+    """'Voucher -30% Extra XMAS Deals Cumpara de peste 100 Lei din campanie' -> percent, amount, threshold.
+
+    "Up to" vouchers (pana la) are kept but not calculated: their real discount is unknown."""
+    text = re.sub(r'\s+', ' ', text or '').strip()
+    percent = re.search(r'-\s*(\d{1,2})\s*%', text) or re.search(r'(\d{1,2})\s*%', text)
+    amount = re.search(r'-\s*(\d+(?:[.,]\d{1,2})?)\s*Lei', text, re.I)
+    threshold = re.search(r'peste\s+(\d+(?:\.\d{3})*)\s*Lei', text, re.I)
+    return {'text': text[:200], 'up_to': bool(re.search(r'p[aâ]n[aă]\s+la', text, re.I)),
+            'percent': int(percent[1]) if percent else None,
+            'amount': float(amount[1].replace(',', '.')) if amount and not percent else None,
+            'threshold': float(threshold[1].replace('.', '')) if threshold else 0.0}
+
+
+def voucher_estimate(price, unit, voucher, max_packs=6):
+    """Packs needed to reach the voucher threshold, and the effective price per pack and per unit."""
+    if voucher['up_to'] or not (voucher['percent'] or voucher['amount']) or price <= 0:
+        return None
+    packs = max(1, math.ceil(voucher['threshold'] / price)) if voucher['threshold'] else 1
+    if packs > max_packs:
+        return None
+    total = round(packs * price, 2)
+    paid = round(total * (1 - voucher['percent'] / 100) if voucher['percent'] else max(0.0, total - voucher['amount']), 2)
+    per_pack = round(paid / packs, 2)
+    # Units per pack from eMAG's own unit price (e.g. 96,99 / 1,31 -> 74 capsules).
+    per_unit = round(per_pack * unit / price, 2) if unit else None
+    return {'packs': packs, 'total': total, 'paid': paid, 'per_pack': per_pack, 'per_unit': per_unit}
+
+
+def read_page(target, fetch, promotions):
+    """One page read: plain, or through the saved browser's promotions step when vouchers are checked."""
+    if target.get('vouchers') and promotions:
+        result = promotions(target['product_url'])
+        return result['html'], [parse_voucher(text) for text in result.get('vouchers', [])]
+    return fetch(target['product_url']), []
+
+
+def with_unit_price(offers, html, target):
+    unit, name = unit_price(html)
+    for offer in offers:
+        if product_identity(offer['url']) == target['product_id']:
+            offer['unit_price'], offer['unit_name'] = unit, name
+    return unit, name
+
+
+def voucher_summary(vouchers, offer, unit):
+    out = []
+    for voucher in vouchers:
+        estimate = voucher_estimate(offer['price'], unit, voucher) if offer else None
+        out.append({'text': voucher['text'], 'up_to': voucher['up_to'], 'percent': voucher['percent'], 'amount': voucher['amount'],
+                    'threshold': voucher['threshold'], 'estimate': estimate})
+    return out
+
+
+def voucher_alert(config, db, target, offer, summary, unit_name, *, notify, now):
+    """Alert when a voucher brings the effective price within every limit set. Never adds to the cart."""
+    if not offer or (target['max_price_ron'] is None and target.get('max_unit_price_ron') is None):
+        return 0
+    sent = 0
+    for item in summary:
+        estimate = item['estimate']
+        if not estimate:
+            continue
+        if target['max_price_ron'] is not None and estimate['per_pack'] > target['max_price_ron']:
+            continue
+        if target.get('max_unit_price_ron') is not None and (estimate['per_unit'] is None or estimate['per_unit'] > target['max_unit_price_ron']):
+            continue
+        key = hashlib.sha256(item['text'].encode()).hexdigest()[:16]
+        previous = db.execute("SELECT MIN(price) FROM buy_events WHERE arm_key=? AND action='voucher_notified' AND detail=?",
+                              (arm_key(target), key)).fetchone()[0]
+        if previous is not None and estimate['per_pack'] >= previous:
+            continue
+        unit = f", {estimate['per_unit']:.2f} RON per {unit_name}" if estimate['per_unit'] is not None else ''
+        notify(config, f"With a voucher: {target['label']} at {estimate['per_pack']:.2f} RON",
+               f"{item['text']}\n{estimate['packs']} × {offer['price']:.2f} = {estimate['total']:.2f} RON → {estimate['paid']:.2f} RON"
+               f" after the voucher ({estimate['per_pack']:.2f} per pack{unit}).\nAn estimate: check the cart in the eMAG app;"
+               " nothing was added.", target['product_url'], priority=4)
+        log(db, target, 'voucher_notified', {'price': estimate['per_pack'], 'seller': offer['seller']}, key, now)
+        sent += 1
+    return sent
 
 
 def resealed_offers(html, url, name=''):
@@ -280,23 +391,32 @@ def confirm(config, db, target, offer, *, prepare, notify, origin, now):
     return 'awaiting_confirmation'
 
 
-def sprint_once(config, db, targets, *, fetch, parse, cart, notify, live, now=None, prepare=None, confirm_origin=None):
+def sprint_once(config, db, targets, *, fetch, parse, cart, notify, live, now=None, prepare=None, confirm_origin=None, promotions=None):
     now = now or datetime.now(timezone.utc)
     results = []
     for target in [t for t in targets if armed(t, now)]:
         try:
-            html = fetch(target['product_url'])
+            html, vouchers = read_page(target, fetch, promotions)
         except PageCoverageFailure:
             results.append({'target': target['id'], 'outcome': 'unreadable page', 'price': None})
             continue
         offers, _ = parse(html, target['product_url'])
+        unit, unit_name = with_unit_price(offers, html, target)
         mine = [o for o in offers if product_identity(o['url']) == target['product_id']]
         resealed = resealed_offers(html, target['product_url'], mine[0]['name'] if len(mine) == 1 else '') if target['resealed'] else []
         record_if_changed(db, offers + resealed, now)
         offer, reason = choose(offers, target)
         outcome = reason or ('eligible' if not live else act(config, db, target, offer, cart=cart, notify=notify, now=now,
                                                               prepare=prepare, confirm_origin=confirm_origin))
-        result = {'target': target['id'], 'outcome': outcome, 'price': offer and offer['price']}
+        result = {'target': target['id'], 'outcome': outcome, 'price': offer and offer['price'],
+                  'unit_price': unit, 'unit_name': unit_name}
+        if vouchers:
+            summary = voucher_summary(vouchers, mine[0] if len(mine) == 1 else None, unit)
+            result['vouchers'] = summary
+            if live and not offer:
+                # Only when the plain price misses your limits: then the voucher is what makes it worth a look.
+                result['voucher_alerts'] = voucher_alert(config, db, target, mine[0] if len(mine) == 1 else None, summary, unit_name,
+                                                         notify=notify, now=now)
         if target['resealed']:
             result['resealed'] = [{'price': o['price'], 'grade': o['grade']} for o in resealed]
             if live:
@@ -331,14 +451,15 @@ def slow_due(db, targets, now, hours):
     return [target for _, target in sorted(due, key=lambda item: item[0])]
 
 
-def slow_once(config, db, target, *, fetch, parse, notify, live, now=None):
+def slow_once(config, db, target, *, fetch, parse, notify, live, now=None, promotions=None):
     """One wishlist check: record prices and alert at your price. Never adds to the cart."""
     now = now or datetime.now(timezone.utc)
     try:
-        html = fetch(target['product_url'])
+        html, vouchers = read_page(target, fetch, promotions)
     except PageCoverageFailure:
-        html = None
+        html, vouchers = None, []
     offers = parse(html, target['product_url'])[0] if html else []
+    unit, unit_name = with_unit_price(offers, html, target) if html else (None, None)
     mine = [o for o in offers if product_identity(o['url']) == target['product_id']]
     resealed = resealed_offers(html, target['product_url'], mine[0]['name'] if len(mine) == 1 else '') if html and target['resealed'] else []
     record_if_changed(db, offers + resealed, now)
@@ -362,18 +483,23 @@ def slow_once(config, db, target, *, fetch, parse, notify, live, now=None):
             outcome = 'wishlist alert sent'
     if live and resealed:
         resealed_alert(config, db, target, resealed, mine[0] if len(mine) == 1 else None, notify=notify, now=now)
+    summary = voucher_summary(vouchers, mine[0] if len(mine) == 1 else None, unit)
+    if live and summary and not offer:
+        voucher_alert(config, db, target, mine[0] if len(mine) == 1 else None, summary, unit_name, notify=notify, now=now)
+    extra = {'unit_price': unit, 'unit_name': unit_name, 'vouchers': summary}
     # Every attempt counts, so an unreadable page waits for the next slot instead of retrying in a loop.
-    db.execute('INSERT OR REPLACE INTO buy_checks VALUES (?,?,?,?,?)',
+    db.execute('INSERT OR REPLACE INTO buy_checks (target_id, checked, outcome, price, resealed, extra) VALUES (?,?,?,?,?,?)',
                (target['id'], now.isoformat(), outcome, offer['price'] if offer else (mine[0]['price'] if len(mine) == 1 else None),
-                json.dumps([{'price': o['price'], 'grade': o['grade']} for o in resealed])))
+                json.dumps([{'price': o['price'], 'grade': o['grade']} for o in resealed]), json.dumps(extra)))
     db.commit()
     return {'target': target['id'], 'outcome': outcome, 'price': offer['price'] if offer else (mine[0]['price'] if len(mine) == 1 else None),
-            'resealed': [{'price': o['price'], 'grade': o['grade']} for o in resealed]}
+            'resealed': [{'price': o['price'], 'grade': o['grade']} for o in resealed], **extra}
 
 
 def remember_check(db, result, now):
-    db.execute('INSERT OR REPLACE INTO buy_checks VALUES (?,?,?,?,?)',
-               (result['target'], now.isoformat(), result['outcome'], result.get('price'), json.dumps(result.get('resealed', []))))
+    db.execute('INSERT OR REPLACE INTO buy_checks (target_id, checked, outcome, price, resealed, extra) VALUES (?,?,?,?,?,?)',
+               (result['target'], now.isoformat(), result['outcome'], result.get('price'), json.dumps(result.get('resealed', [])),
+                json.dumps({k: result.get(k) for k in ('unit_price', 'unit_name', 'vouchers')})))
     db.commit()
 
 
@@ -390,7 +516,8 @@ def write_status(config, payload):
         print(f'Could not write sprint status: {exc}', file=sys.stderr, flush=True)
 
 
-def run_sprint(config_path, db, *, load_config, fetch, parse, ready, cart, notify, live, once=False, prepare=None, confirm_origin=None):
+def run_sprint(config_path, db, *, load_config, fetch, parse, ready, cart, notify, live, once=False, prepare=None, confirm_origin=None,
+               promotions=None):
     initialize(db)
     waiting, retry_delay = False, 30
     while True:
@@ -421,16 +548,16 @@ def run_sprint(config_path, db, *, load_config, fetch, parse, ready, cart, notif
         waiting = False
         try:
             results = sprint_once(config, db, targets, fetch=fetch, parse=parse, cart=cart, notify=notify, live=live,
-                                  prepare=prepare, confirm_origin=confirm_origin) if targets else []
+                                  prepare=prepare, confirm_origin=confirm_origin, promotions=promotions) if targets else []
             # At most one slow-paced product per pass keeps those checks spread out.
             checked = None
             if slow and armed(slow[0], now):
                 # Passive monitoring: the same checks and actions as the fast pace, just rarely.
                 checked = sprint_once(config, db, slow[0:1], fetch=fetch, parse=parse, cart=cart, notify=notify, live=live,
-                                      prepare=prepare, confirm_origin=confirm_origin, now=now)[0]
+                                      prepare=prepare, confirm_origin=confirm_origin, now=now, promotions=promotions)[0]
                 remember_check(db, checked, now)
             elif slow:
-                checked = slow_once(config, db, slow[0], fetch=fetch, parse=parse, notify=notify, live=live)
+                checked = slow_once(config, db, slow[0], fetch=fetch, parse=parse, notify=notify, live=live, promotions=promotions)
             retry_delay = 30
             print(json.dumps({'event': 'sprint', 'armed': len(targets), 'results': results, 'slow': checked}, ensure_ascii=False), flush=True)
             write_status(config, {'armed': len(targets), 'paused': False, 'results': results})

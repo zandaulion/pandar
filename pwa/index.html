@@ -80,6 +80,9 @@
 </select><small id="buy-run-help"></small></label>
 <label id="buy-mode-field">What to do at your price<select id="buy-mode"><option value="notify">Alert me</option><option value="cart">Add to my cart</option><option value="confirm">Cart + confirm the order</option></select><small>Confirm adds to cart, checks the checkout, then sends you a “Place order” push.</small></label>
 <label><span id="buy-price-label">Maximum price, new (RON)</span><input id="buy-price" type="number" min="0.01" max="999999" step="0.01" inputmode="decimal" required><small id="buy-price-hint"></small></label>
+<label>Maximum price per unit (RON, optional)<input id="buy-unit-price" type="number" min="0.01" max="99999" step="0.01" inputmode="decimal"><small>Per capsule, wash, kilogram… as eMAG shows it (“Preț/capsulă”). Works alongside the price limit: both must be met.</small></label>
+<label class="check-label"><input id="buy-vouchers" type="checkbox"> Check vouchers (a few seconds slower)</label>
+<small class="muted">Reads campaign vouchers such as “−30% over 100 lei” and works out how many packs reach the threshold. Alerts only; nothing is added to the cart for a voucher.</small>
 <label class="check-label"><input id="buy-emag" type="checkbox" checked> Sold by eMAG only</label>
 <label class="check-label"><input id="buy-resealed" type="checkbox"> Also alert for resealed (Resigilate) offers</label>
 <label id="buy-resealed-field" hidden>Maximum price, resealed (RON)<input id="buy-resealed-price" type="number" min="0.01" max="999999" step="0.01" inputmode="decimal"><small>Empty uses the new-price limit. Resealed offers only alert.</small></label>

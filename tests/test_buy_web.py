@@ -153,5 +153,18 @@ class NoLimitWebTests(BuyWebTests):
         self.assertEqual(self.write('POST', '/api/buy/settings', {'all_enabled': True})[0], 200)
         self.assertEqual([t['enabled'] for t in json.loads(self.targets.read_text())['targets']], [False, True])
 
+
+class PromotionWebTests(BuyWebTests):
+    def test_unit_limit_and_voucher_setting_round_trip(self):
+        status, _, body = self.write('POST', '/api/buy/targets', {**TARGET, 'max_unit_price_ron': 0.95, 'vouchers': True})
+        self.assertEqual(status, 201, body)
+        stored = json.loads(self.targets.read_text())['targets'][0]
+        self.assertEqual((stored['max_unit_price_ron'], stored['vouchers']), (0.95, True))
+        shown = json.loads(body)['targets'][0]
+        self.assertEqual((shown['max_unit_price_ron'], shown['vouchers']), (0.95, True))
+        self.assertEqual(self.write('POST', f"/api/buy/targets/{stored['id']}", {'max_unit_price_ron': ''})[0], 200)
+        self.assertNotIn('max_unit_price_ron', json.loads(self.targets.read_text())['targets'][0])
+        self.assertEqual(self.write('POST', f"/api/buy/targets/{stored['id']}", {'vouchers': 'yes'})[0], 400)
+
 if __name__ == '__main__':
     unittest.main()
