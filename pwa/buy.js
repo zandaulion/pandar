@@ -68,7 +68,9 @@ export function installBuying({getJSON, onUnauthorized, onChange = () => {}}) {
     if (!s) return `${what}: first check within a few minutes.`;
     const resealed = (s.resealed || []).map(r => `${amount(r.price)} RON resealed`).join(', ');
     const price = s.price != null ? `${amount(s.price)} RON, ` : '';
-    return `${passive ? 'Last check' : 'Wishlist check'} ${when(s.checked)}: ${price}${outcomes[s.outcome] || s.outcome}${resealed ? ' · ' + resealed : ''}${next}`;
+    // Without a limit there is no "your price": an eligible reading is simply recorded.
+    const result = t.max_price_ron == null && s.outcome === 'eligible' ? 'recorded' : outcomes[s.outcome] || s.outcome;
+    return `${passive ? 'Last check' : 'Wishlist check'} ${when(s.checked)}: ${price}${result}${resealed ? ' · ' + resealed : ''}${next}`;
   }
   function render() {
     $('add-buy').disabled = $('edit-checkout').disabled = !data || pending;

@@ -61,9 +61,10 @@ def build(directory, now=None, seed=7):
                                                ('demo-airfryer', 949.0, 'wishlist_notified', 140)):
             db.execute('INSERT INTO buy_events (target_id,arm_key,product_id,price,seller,action,detail,created) VALUES (?,?,?,?,?,?,?,?)',
                        (target, 'demo', 'DEMO', price, 'eMAG', action, None, (now - timedelta(minutes=minutes)).isoformat()))
-        for target, price in (('demo-phone', 4199.99), ('demo-airfryer', 949.0)):
+        for target, price, outcome, hours in (('demo-phone', 4199.99, 'above limit', 2), ('demo-airfryer', 949.0, 'above limit', 2),
+                                              ('demo-tv', 3899.0, 'eligible', 2), ('demo-pc', 2459.0, 'carted', 0.05)):
             db.execute('INSERT OR REPLACE INTO buy_checks VALUES (?,?,?,?,?)',
-                       (target, (now - timedelta(hours=2)).isoformat(), 'above limit', price, '[]'))
+                       (target, (now - timedelta(hours=hours)).isoformat(), outcome, price, '[]'))
         db.commit()
     targets = {'checkout': {'shipping_method': 'personal', 'pickup_point': 'easybox Example 1', 'payment_method': 'card',
                             'card_last4': '1111', 'max_extra_ron': 25},
@@ -72,14 +73,16 @@ def build(directory, now=None, seed=7):
                     'max_price_ron': 2399, 'allowed_sellers': ['eMAG'], 'resealed': True, 'resealed_max_price_ron': 1999,
                     'enabled': True, 'slow_check': True},
                    {'id': 'demo-pc', 'label': 'Example Mini PC Atlas', 'product_url': url('DEMO02'), 'mode': 'cart',
-                    'max_price_ron': 2500, 'allowed_sellers': [], 'enabled': True, 'slow_check': True},
+                    'max_price_ron': 2500, 'allowed_sellers': [], 'enabled': True, 'slow_check': True, 'interval_minutes': 60},
                    {'id': 'demo-phone', 'label': 'Example foldable phone', 'product_url': url('DEMO07'), 'mode': 'notify',
                     'max_price_ron': 3500, 'allowed_sellers': ['eMAG'], 'armed_from': (now + timedelta(days=40)).strftime('%Y-%m-%dT09:00'),
                     'enabled': True, 'slow_check': True},
                    {'id': 'demo-airfryer', 'label': 'Example air fryer XXL', 'product_url': url('DEMO08'), 'mode': 'confirm',
-                    'max_price_ron': 899, 'allowed_sellers': ['eMAG'], 'enabled': False, 'slow_check': True}]}
+                    'max_price_ron': 899, 'allowed_sellers': ['eMAG'], 'enabled': False, 'slow_check': True},
+                   {'id': 'demo-tv', 'label': 'Example OLED TV 55"', 'product_url': url('DEMO09'), 'mode': 'notify',
+                    'allowed_sellers': ['eMAG'], 'enabled': False, 'slow_check': True}]}
     (root / 'buy-targets.json').write_text(json.dumps(targets, indent=2))
-    (root / 'sprint-status.json').write_text(json.dumps({'updated': now.isoformat(), 'armed': 2, 'paused': False, 'results': [
+    (root / 'sprint-status.json').write_text(json.dumps({'updated': now.isoformat(), 'armed': 1, 'paused': False, 'results': [
         {'target': 'demo-vacuum', 'outcome': 'above limit', 'price': 2549.99, 'resealed': [{'price': 2099.0, 'grade': 'damaged packaging'}]},
-        {'target': 'demo-pc', 'outcome': 'carted', 'price': 2459.0}]}))
+        ]}))
     return {'config': config, 'database': database, 'access_database': root / 'access.sqlite3'}

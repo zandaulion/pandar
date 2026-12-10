@@ -26,6 +26,8 @@ The demo serves made-up data; nothing in the test suite or the demo contacts eMA
 - eMAG changes its pages. When a selector breaks, include a minimal synthetic fixture that reproduces the new
   markup.
 - Keep the interface in both themes: use the colour tokens in `pwa/style.css`, never fixed colours.
+- Interface changes: check them in the demo at phone width and in both themes, and refresh the screenshots with
+  `uv run python tools/screenshots.py`.
 
 ## Pull requests
 

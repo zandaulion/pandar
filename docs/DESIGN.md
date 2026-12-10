@@ -90,6 +90,12 @@ token. Category and auto-buy edits go to private JSON files through the same val
 with a file lock, a revision check against concurrent edits and atomic writes. The price database is opened
 read-only.
 
+Each Auto-buy product has one status in the app, stored as three fields: **Buy · campaign** (`enabled`, no
+`interval_minutes`), **Buy** every 1 to 12 hours (`enabled` with `interval_minutes`), **Wishlist** (not enabled,
+`slow_check`) and **Paused** (neither). Buy statuses need `max_price_ron`; a Wishlist entry without one alerts on
+new lows. Products hidden from Explore are kept in `web/hidden.json`, shared by every invited device and ignored
+by scans and alerts.
+
 The interface uses colour tokens with light and dark values, follows the device theme with a manual
 override, and switches between a bottom tab bar, top tabs and a sidebar by screen width.
 

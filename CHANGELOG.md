@@ -2,7 +2,12 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 0.3.0 (2026-12-10)
+
+### Added
+
+- `tools/screenshots.py` regenerates the documentation screenshots from the demo; the demo now shows every
+  Auto-buy status.
 
 ### Changed
 
@@ -10,6 +15,11 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
   **In Auto-buy** filter, and a device that still has starred products is offered, once, to add them to the Wishlist.
 - Wishlist and Paused products no longer need a price limit. Without one, a Wishlist product alerts when its price
   drops below every earlier reading; Buy statuses still require a limit, and **Buy all** leaves such entries alone.
+
+### Fixed
+
+- The **+ Auto-buy** button on Explore cards used a character the bundled font lacks.
+- A Wishlist entry without a limit no longer reports its readings as "at your price".
 
 ## 0.2.1 (2026-12-08)
 

@@ -25,7 +25,7 @@ class DemoTests(unittest.TestCase):
             self.assertTrue(all(p['watches'] for p in payload['products']))
             self.assertTrue(all(p['url'].startswith('https://www.emag.ro/example-product/pd/DEMO') for p in payload['products']))
             targets = autobuy.load_targets(config, include_paused=True)
-            self.assertEqual(len(targets), 4)
+            self.assertEqual(len(targets), 5)
             self.assertEqual(Path(config['buy']['targets_file']).parent, Path(tmp))
             self.assertEqual(Path(config['monitoring']['hidden_products_file']).parent, Path(tmp))
 

@@ -160,9 +160,11 @@ uv run pandar test-notification
 uv sync
 uv run python -m unittest discover -s tests
 uv run pandar-web --demo
+uv run python tools/screenshots.py      # regenerate docs/screenshots from the demo
 ```
 
-The tests use fakes and synthetic pages only: no browser download, no request to eMAG. See
+The tests use fakes and synthetic pages only, never a request to eMAG. The browser smoke tests click through the
+demo in Playwright's Chromium (`uv run playwright install chromium`) and are skipped without it. See
 [CONTRIBUTING.md](CONTRIBUTING.md) and, for AI coding agents, [AGENTS.md](AGENTS.md).
 
 ## Credits

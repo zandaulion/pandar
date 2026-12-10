@@ -6,7 +6,7 @@
 # be re-validated from the phone afterwards. Chromium and its profile stay unchanged.
 set -eu
 cd "$(dirname "$0")/.."
-# PANDAR_IMAGE picks the image, e.g. PANDAR_IMAGE=ghcr.io/zandaulion/pandar:0.2.1; otherwise the current one is kept.
+# PANDAR_IMAGE picks the image, e.g. PANDAR_IMAGE=ghcr.io/zandaulion/pandar:0.3.0; otherwise the current one is kept.
 if podman container exists pandar-browser; then
   image=${PANDAR_IMAGE:-$(podman inspect pandar-browser --format '{{.ImageName}}')}
   systemctl --user stop pandar-browser.service 2>/dev/null || true
