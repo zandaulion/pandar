@@ -31,7 +31,7 @@ export function installBuying({getJSON, onUnauthorized, onChange = () => {}}) {
     if (t.phase === 'scheduled') return [`Starts ${wall(t.armed_from)}`, ''];
     if (t.phase === 'ended') return ['Ended', ''];
     const r = latest(t);
-    if (r && r.price != null && t.max_price_ron != null && r.price <= t.max_price_ron) return ['✓ At your price', 'solid'];
+    if (r && r.price != null && t.max_price_ron != null && r.price <= t.max_price_ron && unitOk(t, r)) return ['✓ At your price', 'solid'];
     return [t.interval_minutes ? 'Buying · passive' : 'Buying · campaign', 'good'];
   }
   function lastCheck(t) {
@@ -42,6 +42,8 @@ export function installBuying({getJSON, onUnauthorized, onChange = () => {}}) {
     const price = result.price != null ? `${amount(result.price)} RON, ` : '';
     return `Last check ${when(s.updated)}: ${price}${outcomes[result.outcome] || result.outcome}${resealed ? ' · ' + resealed : ''}`;
   }
+  // A unit limit counts too: "at your price" only when every limit you set is met.
+  const unitOk = (t, r) => t.max_unit_price_ron == null || (r.unit_price != null && r.unit_price <= t.max_unit_price_ron);
   function latest(t) {
     // The newest reading: the campaign check while buying fast, the slow check otherwise.
     const fast = isFast(t) ? data.status?.results?.find(r => r.target === t.id) : null;
@@ -52,10 +54,16 @@ export function installBuying({getJSON, onUnauthorized, onChange = () => {}}) {
     if (!r || r.price == null) return '';
     if (t.max_price_ron == null) return `<div class="buy-price"><span class="now">${amount(r.price)} lei</span><span class="chip ok">New-low alerts</span></div>`;
     const gap = r.price - t.max_price_ron;
-    const fill = Math.max(4, Math.min(100, t.max_price_ron / r.price * 100));
+    // The tighter of the two limits decides how full the bar is.
+    const ratios = [t.max_price_ron / r.price];
+    if (t.max_unit_price_ron != null && r.unit_price) ratios.push(t.max_unit_price_ron / r.unit_price);
+    const fill = Math.max(4, Math.min(100, Math.min(...ratios) * 100));
     const inCart = ['carted', 'already_carted', 'awaiting_confirmation'].includes(r.outcome);
-    const chip = inCart ? '<span class="chip ok">✓ In your cart</span>' : gap <= 0 ? '<span class="chip ok">✓ At your price</span>'
-      : `<span class="chip">${amount(gap)} lei above</span>`;
+    const unitGap = t.max_unit_price_ron != null && r.unit_price != null ? r.unit_price - t.max_unit_price_ron : null;
+    const chip = inCart ? '<span class="chip ok">✓ In your cart</span>'
+      : gap > 0 ? `<span class="chip">${amount(gap)} lei above</span>`
+      : unitGap > 0 ? `<span class="chip">${amount(unitGap)} lei per ${esc(r.unit_name || 'unit')} above</span>`
+      : unitOk(t, r) ? '<span class="chip ok">✓ At your price</span>' : '<span class="chip">Unit price not shown</span>';
     return `<div class="buy-price"><span class="now">${amount(r.price)} lei</span>${chip}</div><div class="meter" role="img" aria-label="Your limit is ${Math.round(fill)}% of the current price"><i data-fill="${fill.toFixed(1)}"></i></div>`;
   }
   const isFast = t => t.armed_now && t.enabled && !t.interval_minutes && !data.paused;

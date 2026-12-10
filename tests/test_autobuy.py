@@ -663,6 +663,7 @@ class PromotionTests(unittest.TestCase):
     def test_voucher_alerts_when_it_brings_the_price_within_limits_but_never_carts(self):
         result, cart = self.run_pass(max_price_ron=80, max_unit_price_ron=1.0)
         self.assertEqual(result['outcome'], 'above limit')
+        self.assertEqual(result['price'], 96.99)  # kept for the card even when it misses the limit
         self.assertEqual((result['unit_price'], result['vouchers'][0]['estimate']['per_unit']), (1.31, 0.92))
         cart.assert_not_called()
         title, body = self.sent[0]

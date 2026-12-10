@@ -408,8 +408,9 @@ def sprint_once(config, db, targets, *, fetch, parse, cart, notify, live, now=No
         offer, reason = choose(offers, target)
         outcome = reason or ('eligible' if not live else act(config, db, target, offer, cart=cart, notify=notify, now=now,
                                                               prepare=prepare, confirm_origin=confirm_origin))
-        result = {'target': target['id'], 'outcome': outcome, 'price': offer and offer['price'],
-                  'unit_price': unit, 'unit_name': unit_name}
+        # The current price, even when it misses the limits: the app draws the price against your limit from it.
+        current = offer['price'] if offer else (mine[0]['price'] if len(mine) == 1 else None)
+        result = {'target': target['id'], 'outcome': outcome, 'price': current, 'unit_price': unit, 'unit_name': unit_name}
         if vouchers:
             summary = voucher_summary(vouchers, mine[0] if len(mine) == 1 else None, unit)
             result['vouchers'] = summary

@@ -2,6 +2,15 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Fixed
+
+- Products on a Buy status lost their current price when it was above the limit, so their card showed no price or
+  bar.
+- Cards said "✓ At your price" while the unit price was above its limit. The badge and chip now need every limit
+  met, the chip shows how far above the unit limit a product is, and the bar follows the tighter limit.
+
 ## 0.4.0 (2026-12-10)
 
 ### Added
