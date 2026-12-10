@@ -576,3 +576,36 @@ class PassivePaceTests(unittest.TestCase):
         product = {'id': 'passive', 'product_url': URL, 'max_price_ron': 1000, 'mode': 'cart', 'interval_minutes': 60}
         self.assertEqual(len(self.run_loop([product])[1]), 1)
         self.assertEqual(len(self.run_loop([product])[1]), 0)
+
+
+class NoLimitWishlistTests(unittest.TestCase):
+    """Wishlist entries may skip the price limit; they then alert on new lows and never buy."""
+
+    def setUp(self):
+        self.db = memory()
+        self.sent = []
+
+    def notify(self, cfg, title, body, link=None, *, priority=None, actions=None):
+        self.sent.append(title)
+
+    def test_only_wishlist_and_paused_entries_may_skip_the_limit(self):
+        wish = autobuy.validate({'id': 'w', 'product_url': URL, 'enabled': False, 'slow_check': True}, timezone.utc)
+        self.assertIsNone(wish['max_price_ron'])
+        self.assertTrue(autobuy.arm_key(wish).endswith('|any'))
+        with self.assertRaises(autobuy.TargetError):
+            autobuy.validate({'id': 'b', 'product_url': URL}, timezone.utc)
+
+    def check(self, price, minutes):
+        from emag_monitor.__main__ import parse
+        html = PRODUCT_HTML.replace('"1899.99"', f'"{price}"')
+        t = autobuy.validate({'id': 'w', 'label': 'Synthetic vacuum', 'product_url': URL, 'enabled': False, 'slow_check': True,
+                              'allowed_sellers': ['eMAG'], 'resealed': True}, timezone.utc)
+        return autobuy.slow_once(config(), self.db, t, fetch=lambda url: html + resealed_block('9', '1.000,00', 'x'), parse=parse,
+                                 notify=self.notify, live=True, now=NOW + timedelta(hours=minutes / 60))['outcome']
+
+    def test_alerts_only_below_every_earlier_reading(self):
+        self.assertEqual(self.check('1899.99', 0), 'eligible')     # first reading: a baseline, no alert
+        self.assertEqual(self.check('1950.00', 360), 'eligible')   # higher
+        self.assertEqual(self.check('1849.00', 720), 'wishlist alert sent')
+        self.assertEqual(self.check('1849.00', 1080), 'eligible')  # same low again
+        self.assertEqual(self.sent, ['Wishlist new low: Synthetic vacuum'])  # resealed offers need their own limit

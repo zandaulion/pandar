@@ -48,6 +48,8 @@ def edited(existing, changes):
     for key in ('mode', 'max_price_ron', 'resealed', 'enabled', 'slow_check'):
         if key in changes:
             target[key] = changes[key]
+    if target.get('max_price_ron') == '':
+        target.pop('max_price_ron', None)  # No limit: allowed for Wishlist and Paused only (checked by validate).
     if not isinstance(target.get('enabled', True), bool):
         raise TargetError('Enabled must be on or off.')
     if 'interval_minutes' in changes:
@@ -170,7 +172,7 @@ class BuyStore:
                 if len(targets) >= 30:
                     raise TargetError('Keep at most 30 products.')
                 base = {'id': 'buy-' + uuid.uuid4().hex[:10], 'label': '', 'product_url': '', 'mode': 'notify',
-                        'max_price_ron': 0, 'allowed_sellers': ['eMAG'], 'enabled': True, 'slow_check': True}
+                        'allowed_sellers': ['eMAG'], 'enabled': True, 'slow_check': True}
                 targets.append(edited(base, changes))
                 return
             index = next((i for i, t in enumerate(targets) if t.get('id') == ident), None)
@@ -191,6 +193,8 @@ class BuyStore:
                 if not isinstance(changes['all_enabled'], bool):
                     raise TargetError('Arm all must be on or off.')
                 for target in private['targets']:
+                    if changes['all_enabled'] and target.get('max_price_ron') is None:
+                        continue  # "Buy all" needs a price limit; entries without one stay on the wishlist.
                     target['enabled'] = changes['all_enabled']
                     if not changes['all_enabled']:
                         target['slow_check'] = True  # "Wishlist all": every product keeps its 6-hourly checks.

@@ -139,5 +139,19 @@ class PaceWebTests(BuyWebTests):
         self.assertNotIn('interval_minutes', json.loads(self.targets.read_text())['targets'][0])
         self.assertEqual(self.write('POST', f"/api/buy/targets/{stored['id']}", {'interval_minutes': 5})[0], 400)
 
+
+class NoLimitWebTests(BuyWebTests):
+    def test_wishlist_without_limit_and_buy_all_skips_it(self):
+        status, _, body = self.write('POST', '/api/buy/targets', {**TARGET, 'max_price_ron': '', 'enabled': False, 'slow_check': True,
+                                                                 'resealed': False, 'resealed_max_price_ron': None})
+        self.assertEqual(status, 201, body)
+        self.assertNotIn('max_price_ron', json.loads(self.targets.read_text())['targets'][0])
+        self.assertIsNone(json.loads(body)['targets'][0]['max_price_ron'])
+        # A Buy status still needs a limit.
+        self.assertEqual(self.write('POST', '/api/buy/targets', {**TARGET, 'max_price_ron': ''})[0], 400)
+        self.write('POST', '/api/buy/targets', {**TARGET, 'label': 'Priced', 'enabled': False})
+        self.assertEqual(self.write('POST', '/api/buy/settings', {'all_enabled': True})[0], 200)
+        self.assertEqual([t['enabled'] for t in json.loads(self.targets.read_text())['targets']], [False, True])
+
 if __name__ == '__main__':
     unittest.main()

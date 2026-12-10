@@ -30,7 +30,7 @@ export function installBuying({getJSON, onUnauthorized, onChange = () => {}}) {
     if (t.phase === 'scheduled') return [`Starts ${wall(t.armed_from)}`, ''];
     if (t.phase === 'ended') return ['Ended', ''];
     const r = latest(t);
-    if (r && r.price != null && r.price <= t.max_price_ron) return ['✓ At your price', 'solid'];
+    if (r && r.price != null && t.max_price_ron != null && r.price <= t.max_price_ron) return ['✓ At your price', 'solid'];
     return [t.interval_minutes ? 'Buying · passive' : 'Buying · campaign', 'good'];
   }
   function lastCheck(t) {
@@ -49,6 +49,7 @@ export function installBuying({getJSON, onUnauthorized, onChange = () => {}}) {
   function priceBlock(t) {
     const r = latest(t);
     if (!r || r.price == null) return '';
+    if (t.max_price_ron == null) return `<div class="buy-price"><span class="now">${amount(r.price)} lei</span><span class="chip ok">New-low alerts</span></div>`;
     const gap = r.price - t.max_price_ron;
     const fill = Math.max(4, Math.min(100, t.max_price_ron / r.price * 100));
     const inCart = ['carted', 'already_carted', 'awaiting_confirmation'].includes(r.outcome);
@@ -91,9 +92,10 @@ export function installBuying({getJSON, onUnauthorized, onChange = () => {}}) {
     $('buy-list').innerHTML = (data.problems.length ? `<p class="warning">${esc(data.problems.join(' '))}</p>` : '') + data.targets.map(t => {
       const [label, tone] = stateOf(t);
       const window = [t.armed_from && `from ${wall(t.armed_from)}`, t.armed_until && `until ${wall(t.armed_until)}`].filter(Boolean).join(' ');
-      const resealed = t.resealed ? ` · resealed up to ${amount(t.resealed_max_price_ron ?? t.max_price_ron)} RON` : '';
+      const resealedLimit = t.resealed_max_price_ron ?? t.max_price_ron;
+      const resealed = t.resealed && resealedLimit != null ? ` · resealed up to ${amount(resealedLimit)} RON` : '';
       return `<article class="scan-card category-card"><div class="category-card-top"><h3>${esc(t.label)}</h3><span class="badge ${tone}">${esc(label)}</span></div>` +
-        `<p class="category-budget">${t.enabled ? `${esc(modes[t.mode])} · ${t.interval_minutes ? esc(paceName(t.interval_minutes)) : 'every ~30 s'}` : 'Alert only'} · new up to ${amount(t.max_price_ron)} RON${resealed}</p>` +
+        `<p class="category-budget">${t.enabled ? `${esc(modes[t.mode])} · ${t.interval_minutes ? esc(paceName(t.interval_minutes)) : 'every ~30 s'}` : 'Alert only'} · ${t.max_price_ron == null ? 'any new low' : `new up to ${amount(t.max_price_ron)} RON`}${resealed}</p>` +
         `<p>${t.emag_only ? 'Sold by eMAG' : 'Any seller'}${window ? ' · ' + esc(window) : ''}</p>` +
         priceBlock(t) +
         `<p class="muted">${esc(isFast(t) ? lastCheck(t) : slowLine(t))}</p>` +
@@ -178,6 +180,8 @@ export function installBuying({getJSON, onUnauthorized, onChange = () => {}}) {
     const status = $('buy-run').value;
     const buying = !['wishlist', 'paused'].includes(status);
     $('buy-mode-field').hidden = !buying;
+    $('buy-price').required = buying;
+    $('buy-price-label').textContent = buying ? 'Maximum price, new (RON)' : 'Maximum price, new (RON) · optional';
     $('buy-window-field').hidden = !buying;
     $('buy-run-help').textContent = statusHelp[status]
       || `Checked ${paceName(Number(status))}: passive monitoring that still acts at your price.`;
@@ -190,7 +194,7 @@ export function installBuying({getJSON, onUnauthorized, onChange = () => {}}) {
     setPending(true);
     $('buy-error').hidden = true;
     const changes = {label: $('buy-name').value.trim(), product_url: $('buy-url').value.trim(), mode: $('buy-mode').value,
-      max_price_ron: Number($('buy-price').value), emag_only: $('buy-emag').checked, resealed: $('buy-resealed').checked,
+      max_price_ron: $('buy-price').value === '' ? '' : Number($('buy-price').value), emag_only: $('buy-emag').checked, resealed: $('buy-resealed').checked,
       resealed_max_price_ron: $('buy-resealed').checked && $('buy-resealed-price').value !== '' ? Number($('buy-resealed-price').value) : null,
       armed_from: $('buy-from').value, armed_until: $('buy-until').value, ...statusFields($('buy-run').value, editing.slow)};
     try {
@@ -264,6 +268,14 @@ export function installBuying({getJSON, onUnauthorized, onChange = () => {}}) {
   return {refresh, busy: () => pending || $('buy-dialog').open || $('checkout-dialog').open,
     // Explore's Auto-buy button: the existing entry for this product, or a pre-filled new one.
     targetFor: productId => data?.targets.find(t => t.product_id === productId) || null,
+    // Retired shortlist: starred products become Wishlist entries without a price limit (new-low alerts).
+    async addToWishlist(products) {
+      if (!data) throw new Error('Auto-buy is unavailable. Connect and try again.');
+      for (const product of products) {
+        if (data.targets.some(t => t.product_url === product.product_url)) continue;
+        await mutate('/api/buy/targets', {...product, mode: 'notify', emag_only: true, enabled: false, slow_check: true});
+      }
+    },
     openFor(product) {
       const existing = data?.targets.find(t => t.product_id === product.product_id);
       openEditor(existing, existing ? null : {label: (product.name || product.product_id).slice(0, 80),

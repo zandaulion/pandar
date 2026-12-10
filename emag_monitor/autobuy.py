@@ -50,7 +50,9 @@ def validate(target, zone):
     if not isinstance(url, str) or not re.fullmatch(r'https://(www\.)?emag\.ro/[^?#\s]*/pd/[A-Z0-9]+/?', url):
         raise TargetError(f'{ident}: product_url must be an eMAG product link (…/pd/CODE/).')
     price = target.get('max_price_ron')
-    if isinstance(price, bool) or not isinstance(price, (int, float)) or not 0 < price < 1_000_000:
+    if price is None and target.get('enabled', True) is not False:
+        raise TargetError(f'{ident}: a price limit is needed to buy; only Wishlist and Paused products can go without one.')
+    if price is not None and (isinstance(price, bool) or not isinstance(price, (int, float)) or not 0 < price < 1_000_000):
         raise TargetError(f'{ident}: max_price_ron must be a positive number.')
     sellers = target.get('allowed_sellers', [])
     if not isinstance(sellers, list) or not all(isinstance(s, str) and s for s in sellers):
@@ -71,15 +73,16 @@ def validate(target, zone):
     if not isinstance(resealed, bool):
         raise TargetError(f'{ident}: resealed must be true or false.')
     resealed_limit = target.get('resealed_max_price_ron', price)
-    if isinstance(resealed_limit, bool) or not isinstance(resealed_limit, (int, float)) or not 0 < resealed_limit < 1_000_000:
+    if resealed_limit is not None and (isinstance(resealed_limit, bool) or not isinstance(resealed_limit, (int, float))
+                                       or not 0 < resealed_limit < 1_000_000):
         raise TargetError(f'{ident}: resealed_max_price_ron must be a positive number.')
     start, end = moment(target.get('armed_from'), zone), moment(target.get('armed_until'), zone)
     if start and end and end <= start:
         raise TargetError(f'{ident}: armed_until must be after armed_from.')
     return {'id': ident, 'label': target.get('label') or ident, 'product_url': url.split('?')[0],
-            'product_id': product_identity(url), 'max_price_ron': float(price), 'allowed_sellers': sellers,
+            'product_id': product_identity(url), 'max_price_ron': None if price is None else float(price), 'allowed_sellers': sellers,
             'mode': target.get('mode', 'notify'), 'enabled': target.get('enabled', True) is True,
-            'armed_from': start, 'armed_until': end, 'resealed': resealed, 'resealed_max_price_ron': float(resealed_limit),
+            'armed_from': start, 'armed_until': end, 'resealed': resealed, 'resealed_max_price_ron': None if resealed_limit is None else float(resealed_limit),
             'slow_check': slow, 'interval_minutes': interval}
 
 
@@ -124,7 +127,7 @@ def armed(target, now):
 def arm_key(target):
     # A new window or price limit re-arms a target that was already carted.
     start = target['armed_from'].isoformat() if target['armed_from'] else ''
-    return f"{target['id']}|{start}|{target['max_price_ron']:.2f}"
+    return f"{target['id']}|{start}|{'any' if target['max_price_ron'] is None else format(target['max_price_ron'], '.2f')}"
 
 
 def choose(offers, target):
@@ -143,7 +146,7 @@ def choose(offers, target):
         return None, 'new condition unconfirmed'
     if target['allowed_sellers'] and offer['seller'] not in target['allowed_sellers']:
         return None, 'seller not allowed'
-    if offer['price'] > target['max_price_ron']:
+    if target['max_price_ron'] is not None and offer['price'] > target['max_price_ron']:
         return None, 'above limit'
     return offer, None
 
@@ -198,7 +201,8 @@ def resealed_alert(config, db, target, resealed, new_offer, *, notify, now):
     """Push each grade at or under the resealed limit; again only when it gets cheaper."""
     sent = []
     for offer in resealed:
-        if offer['price'] > target['resealed_max_price_ron']:
+        # Without a resealed limit (a Wishlist entry with no price), resealed offers do not alert.
+        if target['resealed_max_price_ron'] is None or offer['price'] > target['resealed_max_price_ron']:
             continue
         previous = db.execute("SELECT MIN(price) FROM buy_events WHERE arm_key=? AND action='resealed_notified' AND detail=?",
                               (arm_key(target), offer['offer_id'])).fetchone()[0]
@@ -342,10 +346,18 @@ def slow_once(config, db, target, *, fetch, parse, notify, live, now=None):
     outcome = reason or 'eligible'
     if live and offer:
         previous = last(db, target, ('wishlist_notified',))
-        if previous is None or previous[0] is None or offer['price'] < previous[0]:
-            notify(config, f"Wishlist at your price: {target['label']}",
-                   f"{offer['name']}\n{offer['price']:.2f} RON (limit {target['max_price_ron']:.2f}), seller {offer['seller']}.\n"
-                   'Not armed, so nothing was added to the cart. Arm it in Price watch to buy.', target['product_url'], priority=3)
+        if target['max_price_ron'] is None:
+            # No limit: alert when the price drops below every earlier reading of this product, new and in stock.
+            low = db.execute("SELECT MIN(price) FROM price_history WHERE product_id=? AND condition='NewCondition' "
+                             "AND stock='InStock' AND observed<?", (target['product_id'], now.isoformat())).fetchone()[0]
+            due = low is not None and offer['price'] < low and (previous is None or previous[0] is None or offer['price'] < previous[0])
+            title, detail = f"Wishlist new low: {target['label']}", f"lowest seen so far was {low:.2f}" if low is not None else ''
+        else:
+            due = previous is None or previous[0] is None or offer['price'] < previous[0]
+            title, detail = f"Wishlist at your price: {target['label']}", f"limit {target['max_price_ron']:.2f}"
+        if due:
+            notify(config, title, f"{offer['name']}\n{offer['price']:.2f} RON ({detail}), seller {offer['seller']}.\n"
+                   'On the wishlist, so nothing was added to the cart. Choose a Buy status in Pândar to buy.', target['product_url'], priority=3)
             log(db, target, 'wishlist_notified', offer, None, now)
             outcome = 'wishlist alert sent'
     if live and resealed:

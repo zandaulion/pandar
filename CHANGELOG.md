@@ -2,6 +2,15 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Changed
+
+- The Shortlist is retired: the Auto-buy Wishlist does the same and more, on every device. Explore gains an
+  **In Auto-buy** filter, and a device that still has starred products is offered, once, to add them to the Wishlist.
+- Wishlist and Paused products no longer need a price limit. Without one, a Wishlist product alerts when its price
+  drops below every earlier reading; Buy statuses still require a limit, and **Buy all** leaves such entries alone.
+
 ## 0.2.1 (2026-12-08)
 
 ### Fixed

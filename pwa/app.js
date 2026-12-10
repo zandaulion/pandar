@@ -3,7 +3,7 @@ import { installCategories } from '/categories.js';
 import { installBuying } from '/buy.js';
 'use strict';
 const $ = id => document.getElementById(id);
-const state = {device: null, offline: false, catalog: null, health: null, tab: 'browse', limit: 24, saved: new Set(), history: null, historyRequest: 0, refreshRequest: 0};
+const state = {device: null, offline: false, catalog: null, health: null, tab: 'browse', limit: 24, legacyShortlist: [], history: null, historyRequest: 0, refreshRequest: 0};
 const formatter = new Intl.NumberFormat('ro-RO', {maximumFractionDigits: 2, minimumFractionDigits: 2});
 const money = (n, currency = 'RON') => `${formatter.format(n)} ${currency}`;
 const stamp = value => value ? new Date(value).toLocaleString('en-GB', {timeZone: state.catalog?.timezone || 'Europe/Bucharest', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'}) : 'Unavailable';
@@ -25,9 +25,10 @@ function renderProducts() {
   const category = $('category').value;
   const hiddenIds = new Set(state.catalog.hidden || []);
   const showHidden = $('show-hidden').checked;
-  // Hidden products leave Explore; the shortlist keeps whatever you starred.
+  const inAutobuy = $('in-autobuy').checked;
   let products = state.catalog.products.filter(p =>
-    (state.tab === 'saved' ? state.saved.has(p.product_id) : showHidden || !hiddenIds.has(p.product_id)) &&
+    (showHidden || !hiddenIds.has(p.product_id)) &&
+    (!inAutobuy || buying.targetFor(p.product_id)) &&
     (!category || p.watches.includes(category)) &&
     (!$('verified').checked || (category ? p.verified_watches.includes(category) : p.verified_watches.length)) &&
     `${p.name} ${p.seller || ''}`.toLocaleLowerCase().includes(term));
@@ -38,17 +39,14 @@ function renderProducts() {
   $('result-count').textContent = `${products.length} products`;
   $('browse-count').textContent = state.catalog.products.filter(p => !hiddenIds.has(p.product_id)).length;
   const hiddenCount = state.catalog.products.filter(p => hiddenIds.has(p.product_id)).length;
-  $('show-hidden-field').hidden = state.tab === 'saved' || !hiddenCount;
+  $('show-hidden-field').hidden = !hiddenCount;
   $('hidden-count').textContent = hiddenCount;
-  $('saved-count').textContent = state.saved.size;
-  $('list-heading').textContent = state.tab === 'saved' ? 'The ones worth coming back to' : 'A closer look at your watchlist';
   $('products').innerHTML = products.slice(0, state.limit).map(p => {
-    const saved = state.saved.has(p.product_id);
     const isHidden = hiddenIds.has(p.product_id);
     const listing = p.source === 'listing';
     const url = externalURL(p.url);
-    return `<article class="product${isHidden ? ' is-hidden' : ''}"><div class="product-top"><span class="product-symbol" aria-hidden="true">${p.watches.some(w => /dyson/.test(w)) ? '⌁' : p.watches.some(w => /mini/.test(w)) ? '▤' : '↘'}</span><button class="bookmark ${saved ? 'saved' : ''}" data-save="${esc(p.product_id)}" aria-label="${saved ? 'Remove from' : 'Add to'} shortlist: ${esc(p.name)}" aria-pressed="${saved}">${saved ? '★' : '☆'}</button></div><div class="product-body"><div class="category-label">${esc(p.watches.map(watchLabel).join(' · ') || 'Other observations')}</div><h3>${esc(p.name || p.product_id)}</h3><div class="seller">${listing ? 'Category listing · seller unconfirmed' : esc(p.seller || 'Seller unconfirmed')}</div><div class="price-line"><span class="price">${formatter.format(p.price)} <span class="currency">${esc(p.currency)}</span></span>${p.drop_percent > 0 ? `<span class="drop">↘ ${p.drop_percent.toFixed(1)}%</span>` : ''}</div><p class="baseline">${p.baseline ? `Earlier low ${money(p.baseline, esc(p.currency))}` : 'No earlier comparable price'} · ${esc(ago(p.observed))}</p><div class="badges"><span class="badge ${listing ? '' : 'good'}">${listing ? 'Listing price' : 'Product observation'}</span>${p.verified_watches.length ? '<span class="badge good">Verified match</span>' : '<span class="badge">Eligibility unverified / stale</span>'}${!listing ? `<span class="badge">${esc(p.stock === 'InStock' ? 'In stock when checked' : p.stock === 'OutOfStock' ? 'Out of stock when checked' : p.stock || 'Stock unknown')}</span>` : ''}</div></div><div class="product-bottom"><button data-history="${esc(p.product_id)}" aria-label="Price history: ${esc(p.name)}">◷ History</button>${url && /\/pd\//.test(url) ? `<button class="autobuy-product${buying.targetFor(p.product_id) ? ' on' : ''}" data-autobuy="${esc(p.product_id)}" aria-label="${buying.targetFor(p.product_id) ? 'Edit Auto-buy for' : 'Add to Auto-buy'}: ${esc(p.name)}">${buying.targetFor(p.product_id) ? '✓ Auto-buy' : '＋ Auto-buy'}</button>` : ''}<button class="hide-product" data-hide="${esc(p.product_id)}" data-hidden="${isHidden}" aria-label="${isHidden ? 'Show again in Explore' : 'Hide from Explore'}: ${esc(p.name)}">${isHidden ? 'Show again' : 'Hide'}</button>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="View on eMAG: ${esc(p.name)}">eMAG ↗</a>` : ''}</div></article>`;
-  }).join('') || '<p class="empty">No products here yet. Try a different filter or add products to your shortlist.</p>';
+    return `<article class="product${isHidden ? ' is-hidden' : ''}"><div class="product-top"><span class="product-symbol" aria-hidden="true">${p.watches.some(w => /dyson/.test(w)) ? '⌁' : p.watches.some(w => /mini/.test(w)) ? '▤' : '↘'}</span></div><div class="product-body"><div class="category-label">${esc(p.watches.map(watchLabel).join(' · ') || 'Other observations')}</div><h3>${esc(p.name || p.product_id)}</h3><div class="seller">${listing ? 'Category listing · seller unconfirmed' : esc(p.seller || 'Seller unconfirmed')}</div><div class="price-line"><span class="price">${formatter.format(p.price)} <span class="currency">${esc(p.currency)}</span></span>${p.drop_percent > 0 ? `<span class="drop">↘ ${p.drop_percent.toFixed(1)}%</span>` : ''}</div><p class="baseline">${p.baseline ? `Earlier low ${money(p.baseline, esc(p.currency))}` : 'No earlier comparable price'} · ${esc(ago(p.observed))}</p><div class="badges"><span class="badge ${listing ? '' : 'good'}">${listing ? 'Listing price' : 'Product observation'}</span>${p.verified_watches.length ? '<span class="badge good">Verified match</span>' : '<span class="badge">Eligibility unverified / stale</span>'}${!listing ? `<span class="badge">${esc(p.stock === 'InStock' ? 'In stock when checked' : p.stock === 'OutOfStock' ? 'Out of stock when checked' : p.stock || 'Stock unknown')}</span>` : ''}</div></div><div class="product-bottom"><button data-history="${esc(p.product_id)}" aria-label="Price history: ${esc(p.name)}">◷ History</button>${url && /\/pd\//.test(url) ? `<button class="autobuy-product${buying.targetFor(p.product_id) ? ' on' : ''}" data-autobuy="${esc(p.product_id)}" aria-label="${buying.targetFor(p.product_id) ? 'Edit Auto-buy for' : 'Add to Auto-buy'}: ${esc(p.name)}">${buying.targetFor(p.product_id) ? '✓ Auto-buy' : '＋ Auto-buy'}</button>` : ''}<button class="hide-product" data-hide="${esc(p.product_id)}" data-hidden="${isHidden}" aria-label="${isHidden ? 'Show again in Explore' : 'Hide from Explore'}: ${esc(p.name)}">${isHidden ? 'Show again' : 'Hide'}</button>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="View on eMAG: ${esc(p.name)}">eMAG ↗</a>` : ''}</div></article>`;
+  }).join('') || '<p class="empty">No products here yet. Try a different filter.</p>';
   $('more').hidden = products.length <= state.limit;
 }
 function renderOverview() {
@@ -133,7 +131,7 @@ async function refresh() {
     $('connection').textContent = 'Offline / data unavailable';
     if (!state.catalog) $('products').innerHTML = '<p class="empty">Collected prices are unavailable. Use Refresh to retry.</p>';
   }
-  if (state.catalog) { renderOverview(); renderProducts(); }
+  if (state.catalog) { renderOverview(); renderProducts(); offerShortlist(); }
   renderHealth();
   $('refresh').disabled = false;
   $('refresh').textContent = '↻ Refresh';
@@ -174,13 +172,6 @@ async function openHistory(product) {
   } catch { if (request === state.historyRequest) $('detail-description').textContent = 'History is unavailable while disconnected. Reconnect and open this product again.'; }
 }
 $('products').addEventListener('click', event => {
-  const save = event.target.closest('[data-save]');
-  if (save) {
-    const id = save.dataset.save;
-    state.saved.has(id) ? state.saved.delete(id) : state.saved.add(id);
-    try { localStorage.setItem(storageKey('shortlist'), JSON.stringify([...state.saved])); } catch { notice('Your shortlist works for this session, but this browser could not save it.'); }
-    renderProducts();
-  }
   const history = event.target.closest('[data-history]');
   if (history) openHistory(history.dataset.history);
   const autobuy = event.target.closest('[data-autobuy]');
@@ -191,6 +182,29 @@ $('products').addEventListener('click', event => {
   const hide = event.target.closest('[data-hide]');
   if (hide) setHidden(hide.dataset.hide, hide.dataset.hidden !== 'true');
 });
+function offerShortlist() {
+  const known = state.catalog ? state.legacyShortlist.map(id => state.catalog.products.find(p => p.product_id === id)).filter(p => p && externalURL(p.url)?.includes('/pd/')) : [];
+  $('shortlist-offer').hidden = !known.length;
+  if (known.length) $('shortlist-offer-text').textContent = `The shortlist is now part of Auto-buy. Add your ${known.length} starred product${known.length === 1 ? '' : 's'} to the Wishlist?`;
+  return known;
+}
+function forgetShortlist() {
+  state.legacyShortlist = [];
+  try { localStorage.removeItem(storageKey('shortlist')); } catch {}
+  $('shortlist-offer').hidden = true;
+}
+$('shortlist-add').addEventListener('click', async () => {
+  const products = offerShortlist();
+  $('shortlist-add').disabled = true;
+  try {
+    await buying.addToWishlist(products.map(p => ({label: (p.name || p.product_id).slice(0, 80), product_url: externalURL(p.url)})));
+    forgetShortlist();
+    notice(`Added ${products.length} product${products.length === 1 ? '' : 's'} to the Auto-buy Wishlist.`);
+    renderProducts();
+  } catch (error) { notice(error.message || 'Could not add them now. Try again when connected.'); }
+  finally { $('shortlist-add').disabled = false; }
+});
+$('shortlist-discard').addEventListener('click', forgetShortlist);
 let undoTimer;
 async function setHidden(id, hidden, undo = true) {
   const product = state.catalog?.products.find(p => p.product_id === id);
@@ -215,13 +229,13 @@ document.querySelectorAll('.tabs [data-tab]').forEach(button => button.addEventL
   state.tab = button.dataset.tab; state.limit = 24;
   $('dashboard').dataset.view = state.tab;
   document.querySelectorAll('.tabs [data-tab]').forEach(b => { b.classList.toggle('active', b === button); b.setAttribute('aria-current', b === button ? 'page' : 'false'); });
-  $('browse-view').hidden = !['browse', 'saved'].includes(state.tab);
+  $('browse-view').hidden = state.tab !== 'browse';
   $('health-view').hidden = state.tab !== 'health';
   $('categories-view').hidden = state.tab !== 'categories';
   $('buy-view').hidden = state.tab !== 'buy';
   renderProducts(); renderHealth();
 }));
-['search', 'category', 'sort', 'verified', 'show-hidden'].forEach(id => $(id).addEventListener(id === 'search' ? 'input' : 'change', () => { state.limit = 24; renderProducts(); }));
+['search', 'category', 'sort', 'verified', 'show-hidden', 'in-autobuy'].forEach(id => $(id).addEventListener(id === 'search' ? 'input' : 'change', () => { state.limit = 24; renderProducts(); }));
 $('more').addEventListener('click', () => { state.limit += 24; renderProducts(); });
 $('refresh').addEventListener('click', refresh);
 $('series').addEventListener('change', drawHistory);
@@ -248,7 +262,7 @@ function showGate() {
     localStorage.removeItem('price-watch-device');
     localStorage.removeItem('price-watch-snapshot');
   } catch {}
-  state.device = null; state.catalog = null; state.health = null; state.saved = new Set();
+  state.device = null; state.catalog = null; state.health = null; state.legacyShortlist = [];
   $('products').replaceChildren(); $('health-content').replaceChildren();
   $('chart').replaceChildren(); $('history-rows').replaceChildren(); $('detail-name').textContent = ''; state.history = null;
   if ($('detail').open) $('detail').close();
@@ -258,7 +272,8 @@ async function showDashboard(device) {
   state.device = device;
   try {
     localStorage.setItem('price-watch-device', device);
-    state.saved = new Set(JSON.parse(localStorage.getItem(storageKey('shortlist')) || '[]'));
+    // The shortlist was retired in favour of the Auto-buy wishlist; starred products are offered once.
+    state.legacyShortlist = JSON.parse(localStorage.getItem(storageKey('shortlist')) || '[]');
     localStorage.removeItem('price-watch-snapshot');
   } catch {}
   $('access-view').hidden = true; $('dashboard').hidden = false; $('refresh').hidden = false;

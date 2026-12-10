@@ -61,7 +61,7 @@ main{max-width:1240px;margin:0 auto;padding:0 16px}
 .event strong{display:block;color:#fff;font-size:26px;letter-spacing:-.6px;margin-top:10px}
 .event p{margin:4px 0 0}
 .event-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--nav-active);box-shadow:0 0 0 4px color-mix(in srgb,var(--nav-active) 25%,transparent);margin-right:7px}
-#dashboard:not([data-view=browse]):not([data-view=saved]) :is(.intro,.metrics){display:none}
+#dashboard:not([data-view=browse]) :is(.intro,.metrics){display:none}
 .notice{padding:12px 16px;background:var(--warn-soft);color:var(--text);border:1px solid color-mix(in srgb,var(--warn) 30%,transparent);border-radius:12px;font-size:13px;margin:0 0 16px}
 
 /* Metrics */
@@ -99,8 +99,6 @@ main{max-width:1240px;margin:0 auto;padding:0 16px}
 .product{border:1px solid var(--line);border-radius:16px;background:var(--surface);display:flex;flex-direction:column;min-width:0;box-shadow:var(--shadow)}
 .product-top{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 4px 16px}
 .product-symbol{display:grid;place-items:center;width:42px;height:42px;background:var(--accent-soft);color:var(--accent-text);border-radius:12px;font-size:22px}
-.bookmark{border:0;background:none;padding:8px;font-size:20px;color:var(--muted);min-width:44px;min-height:44px}
-.bookmark.saved{color:var(--accent)}
 .product-body{padding:6px 16px 16px;flex:1;display:flex;flex-direction:column}
 .category-label{font-size:10px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;font-weight:700;margin-bottom:6px}
 .product h3{font-size:14px;font-weight:600;line-height:1.45;margin:0 0 6px;overflow-wrap:anywhere}
@@ -250,3 +248,4 @@ footer{display:flex;justify-content:space-between;gap:20px;margin:34px 0 0;paddi
 .undo-toast button{background:transparent;border:0;color:inherit;font-weight:700;min-height:36px;text-decoration:underline;text-underline-offset:3px}
 .undo-toast span{white-space:nowrap}
 .product-bottom .autobuy-product{color:var(--accent-text)}.product-bottom .autobuy-product.on{font-weight:750}
+.shortlist-offer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.shortlist-offer-actions{display:flex;gap:8px}

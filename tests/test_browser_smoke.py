@@ -81,6 +81,26 @@ class BrowserSmokeTests(unittest.TestCase):
         self.assertIn('/pd/', self.page.input_value('#buy-url'))
         self.assertTrue(self.page.input_value('#buy-name'))
 
+    def test_in_autobuy_filter_shows_only_auto_buy_products(self):
+        cards = self.page.locator('#products article')
+        everything = cards.count()
+        self.page.check('#in-autobuy')
+        expect(cards).to_have_count(2)  # the demo has two Auto-buy entries among its products
+        self.assertLess(2, everything)
+        self.assertEqual(self.page.locator('#products [data-autobuy]').all_inner_texts(), ['✓ Auto-buy'] * 2)
+
+    def test_starred_products_from_the_retired_shortlist_are_offered_once(self):
+        device = self.page.evaluate("localStorage.getItem('price-watch-device')")
+        self.page.evaluate(f"localStorage.setItem('price-watch-shortlist:{device}', JSON.stringify(['DEMO01']))")
+        self.page.reload(wait_until='networkidle')
+        expect(self.page.locator('#shortlist-offer')).to_be_visible()
+        self.page.click('#shortlist-add')
+        expect(self.page.locator('#shortlist-offer')).to_be_hidden()
+        self.page.click('.tabs [data-tab="buy"]')
+        expect(self.page.locator('#buy-list article', has_text='Mini PC Nova')).to_contain_text('Wishlist')
+        self.page.reload(wait_until='networkidle')
+        expect(self.page.locator('#shortlist-offer')).to_be_hidden()
+
     def test_tabs_switch_and_a_click_inside_does_not_switch_back(self):
         for tab, view in (('buy', '#buy-view'), ('health', '#health-view'), ('categories', '#categories-view'), ('browse', '#browse-view')):
             self.page.click(f'.tabs [data-tab="{tab}"]')

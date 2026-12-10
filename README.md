@@ -138,7 +138,8 @@ The runbook is [docs/AGENT-SETUP.md](docs/AGENT-SETUP.md).
 
 ## Using it
 
-- **Explore** and **Shortlist** show every product seen, with price history and drops.
+- **Explore** shows every product seen, with price history and drops; hide what does not interest you, add a product
+  to Auto-buy from its card, and filter to **In Auto-buy**.
 - **Categories** adds, edits and pauses category watches. Changes apply to the next hourly scan.
 - **Auto-buy** arms products, sets the wishlist, the checkout expectations and the pause switch, and
   shows each product's last price against your limit.
