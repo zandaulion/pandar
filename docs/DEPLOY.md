@@ -103,7 +103,7 @@ The browser's private page must be reachable from your phone only, over HTTPS, w
    - `host_state_directory`: the absolute path of `~/.local/state/emag-monitor/handoff`
    - `purchases_enabled`: `false` until you want cart or confirm mode
 2. Create the container: `deployment/recreate-browser.sh`. It pulls the published image (pin one with
-   `PANDAR_IMAGE=ghcr.io/zandaulion/pandar:0.3.0`) and publishes the gateway on `127.0.0.1:8117` only.
+   `PANDAR_IMAGE=ghcr.io/zandaulion/pandar:0.4.0`) and publishes the gateway on `127.0.0.1:8117` only.
 3. Publish it on your tailnet: `tailscale serve --bg --https=8447 http://127.0.0.1:8117`. Keep Funnel off.
    Your tailnet policy must let your phone reach that port.
 
