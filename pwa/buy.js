@@ -173,11 +173,11 @@ export function installBuying({getJSON, onUnauthorized, onChange = () => {}}) {
     onChange();
     return result;
   }
-  function openEditor(target = null, suggestion = null) {
+  function openEditor(target = null, suggestion = null, startBuying = false) {
     if (!data || pending) return;
     editing = {id: target?.id || null};
     $('buy-form').reset();
-    $('buy-title').textContent = target ? 'Edit product' : 'Add product';
+    $('buy-title').textContent = startBuying ? 'Start buying' : target ? 'Edit product' : 'Add product';
     $('buy-price-hint').textContent = suggestion?.price ? `Now ${amount(suggestion.price)} RON.` : '';
     $('buy-name').value = target?.label || '';
     $('buy-url').value = target?.product_url || '';
@@ -191,7 +191,8 @@ export function installBuying({getJSON, onUnauthorized, onChange = () => {}}) {
     editing.slow = target?.slow_check;
     $('buy-unit-price').value = target?.max_unit_price_ron ?? '';
     $('buy-vouchers').checked = target?.vouchers ?? false;
-    $('buy-run').value = target ? statusOf(target) : suggestion ? '60' : 'fast';
+    // Starting to buy from a card: the entry's own pace if it has one, otherwise passive hourly checks, shown before saving.
+    $('buy-run').value = startBuying ? String(target.interval_minutes || 60) : target ? statusOf(target) : suggestion ? '60' : 'fast';
     statusChanged();
     if (suggestion && !target) {
       $('buy-name').value = suggestion.label;
@@ -289,6 +290,8 @@ export function installBuying({getJSON, onUnauthorized, onChange = () => {}}) {
     const target = data.targets.find(t => t.id === id);
     if (!target) return;
     if (button.dataset.buyEdit) return openEditor(target);
+    // Buy opens the form, so the pace, mode and limits are visible before anything changes. Stop buying stays one tap.
+    if (button.dataset.buyToggle && !target.enabled) return openEditor(target, null, true);
     if (button.dataset.buyRemove && !confirm(`Remove ${target.label}? Its activity stays in the log.`)) return;
     setPending(true);
     try {

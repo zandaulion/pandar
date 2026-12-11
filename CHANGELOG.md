@@ -2,6 +2,14 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Changed
+
+- **Buy** on a Wishlist or Paused card opens the form ("Start buying") with the status preset to hourly checks, or
+  the product's own pace, so the pace, mode and limits are visible before anything changes. It used to switch to
+  every-30-seconds checks with the mode hidden on the card. **Stop buying** is still one tap.
+
 ## 0.4.1 (2026-12-10)
 
 ### Fixed

@@ -101,6 +101,20 @@ class BrowserSmokeTests(unittest.TestCase):
         self.page.reload(wait_until='networkidle')
         expect(self.page.locator('#shortlist-offer')).to_be_hidden()
 
+    def test_buy_on_a_wishlist_card_opens_the_form_and_changes_nothing_until_saved(self):
+        self.page.click('.tabs [data-tab="buy"]')
+        card = self.page.locator('#buy-list article', has_text='air fryer')
+        expect(card.locator('.badge')).to_have_text('Wishlist')
+        card.locator('[data-buy-toggle]').click()
+        expect(self.page.locator('#buy-title')).to_have_text('Start buying')
+        self.assertEqual(self.page.input_value('#buy-run'), '60')
+        self.assertTrue(self.page.locator('#buy-mode-field').is_visible())
+        self.page.click('#cancel-buy')
+        expect(card.locator('.badge')).to_have_text('Wishlist')
+        card.locator('[data-buy-toggle]').click()
+        self.page.click('#save-buy')
+        expect(self.page.locator('#buy-list article', has_text='air fryer').locator('.badge')).to_have_text('Buying · passive')
+
     def test_tabs_switch_and_a_click_inside_does_not_switch_back(self):
         for tab, view in (('buy', '#buy-view'), ('health', '#health-view'), ('categories', '#categories-view'), ('browse', '#browse-view')):
             self.page.click(f'.tabs [data-tab="{tab}"]')
