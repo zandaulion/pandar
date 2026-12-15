@@ -19,7 +19,8 @@ class BuyConflict(TargetError):
 
 
 TARGET_FIELDS = {'label', 'product_url', 'mode', 'max_price_ron', 'emag_only', 'resealed', 'resealed_max_price_ron',
-                 'armed_from', 'armed_until', 'enabled', 'slow_check', 'interval_minutes', 'max_unit_price_ron', 'vouchers'}
+                 'armed_from', 'armed_until', 'enabled', 'slow_check', 'interval_minutes', 'max_unit_price_ron', 'vouchers',
+                 'repeat_after_days'}
 CHECKOUT_FIELDS = {'shipping_method', 'pickup_point', 'payment_method', 'card_last4', 'max_extra_ron'}
 
 
@@ -45,13 +46,15 @@ def edited(existing, changes):
         target['product_url'] = target['product_url'].split('?')[0].split('#')[0]
     if 'label' in changes and not 0 < len(target['label']) <= 80:
         raise TargetError('Give the product a short name.')
-    for key in ('mode', 'max_price_ron', 'resealed', 'enabled', 'slow_check', 'max_unit_price_ron', 'vouchers'):
+    for key in ('mode', 'max_price_ron', 'resealed', 'enabled', 'slow_check', 'max_unit_price_ron', 'vouchers', 'repeat_after_days'):
         if key in changes:
             target[key] = changes[key]
     if target.get('max_price_ron') == '':
         target.pop('max_price_ron', None)  # No limit: allowed for Wishlist and Paused only (checked by validate).
     if target.get('max_unit_price_ron') in ('', None):
         target.pop('max_unit_price_ron', None)
+    if target.get('repeat_after_days') in ('', None):
+        target.pop('repeat_after_days', None)
     if not isinstance(target.get('enabled', True), bool):
         raise TargetError('Enabled must be on or off.')
     if 'interval_minutes' in changes:
@@ -94,6 +97,7 @@ def public(target, zone, now, slow=None, hours=6):
             'slow_check': checked['slow_check'], 'last_slow_check': slow,
             'interval_minutes': checked['interval_minutes'],
             'max_unit_price_ron': checked['max_unit_price_ron'], 'vouchers': checked['vouchers'],
+            'repeat_after_days': checked['repeat_after_days'],
             'next_slow_check': (max(now, datetime.fromisoformat(slow['checked']) + pace).isoformat()
                                 if slow else now.isoformat()) if pace else None}
 

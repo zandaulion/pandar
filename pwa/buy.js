@@ -191,6 +191,7 @@ export function installBuying({getJSON, onUnauthorized, onChange = () => {}}) {
     editing.slow = target?.slow_check;
     $('buy-unit-price').value = target?.max_unit_price_ron ?? '';
     $('buy-vouchers').checked = target?.vouchers ?? false;
+    $('buy-repeat').value = target?.repeat_after_days ?? '';
     // Starting to buy from a card: the entry's own pace if it has one, otherwise passive hourly checks, shown before saving.
     $('buy-run').value = startBuying ? String(target.interval_minutes || 60) : target ? statusOf(target) : suggestion ? '60' : 'fast';
     statusChanged();
@@ -229,7 +230,8 @@ export function installBuying({getJSON, onUnauthorized, onChange = () => {}}) {
       max_price_ron: $('buy-price').value === '' ? '' : Number($('buy-price').value), emag_only: $('buy-emag').checked, resealed: $('buy-resealed').checked,
       resealed_max_price_ron: $('buy-resealed').checked && $('buy-resealed-price').value !== '' ? Number($('buy-resealed-price').value) : null,
       armed_from: $('buy-from').value, armed_until: $('buy-until').value, ...statusFields($('buy-run').value, editing.slow),
-      max_unit_price_ron: $('buy-unit-price').value === '' ? '' : Number($('buy-unit-price').value), vouchers: $('buy-vouchers').checked};
+      max_unit_price_ron: $('buy-unit-price').value === '' ? '' : Number($('buy-unit-price').value), vouchers: $('buy-vouchers').checked,
+      repeat_after_days: $('buy-repeat').value === '' ? '' : Number($('buy-repeat').value)};
     try {
       await mutate('/api/buy/targets' + (editing.id ? '/' + encodeURIComponent(editing.id) : ''), changes);
       $('buy-dialog').close();

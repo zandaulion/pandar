@@ -692,3 +692,43 @@ class PromotionTests(unittest.TestCase):
         self.assertEqual([title for title, _ in self.sent], ['With a voucher: Synthetic vacuum at 67.89 RON'])
         extra = json.loads(self.db.execute("SELECT extra FROM buy_checks WHERE target_id='synthetic-vacuum'").fetchone()[0])
         self.assertEqual(extra['unit_price'], 1.31)
+
+
+class DealReminderTests(PromotionTests):
+    """repeat_after_days: a deal still on is announced again after that many days, then the clock starts over."""
+
+    def test_days_are_validated(self):
+        self.assertEqual(target(repeat_after_days=30)['repeat_after_days'], 30)
+        self.assertIsNone(target()['repeat_after_days'])
+        for bad in (0, 366, 2.5, '30', True):
+            with self.assertRaises(autobuy.TargetError):
+                target(repeat_after_days=bad)
+
+    def test_voucher_deal_is_repeated_after_the_days(self):
+        limits = {'max_price_ron': 80, 'max_unit_price_ron': 1.0, 'repeat_after_days': 30}
+        for days in (0, 10, 29, 31, 40, 62):
+            self.run_pass(now=NOW + timedelta(days=days), **limits)
+        self.assertEqual(len(self.sent), 3)  # days 0, 31 and 62
+        self.assertNotIn('Reminder', self.sent[0][1])
+        self.assertIn('Reminder: unchanged since 16.01.2027', self.sent[1][1])
+        self.assertIn('Reminder: unchanged since 16.02.2027', self.sent[2][1])
+
+    def test_without_the_setting_nothing_repeats(self):
+        for days in (0, 31, 400):
+            self.run_pass(now=NOW + timedelta(days=days), max_price_ron=80, max_unit_price_ron=1.0)
+        self.assertEqual(len(self.sent), 1)
+
+    def test_alert_me_and_wishlist_deals_repeat_too(self):
+        for days in (0, 5, 8):
+            self.run_pass(mode='notify', vouchers=(), max_price_ron=100, repeat_after_days=7, now=NOW + timedelta(days=days))
+        self.assertEqual([t for t, _ in self.sent], ['Buy now: Synthetic vacuum'] * 2)
+        self.assertIn('Reminder', self.sent[1][1])
+        self.sent.clear()
+        from emag_monitor.__main__ import parse
+        html = PRODUCT_HTML.replace('"1899.99"', '"96.99"')
+        t = target(id='wish', enabled=False, slow_check=True, max_price_ron=100, repeat_after_days=7)
+        for days in (0, 5, 8):
+            autobuy.slow_once(config(), self.db, t, fetch=lambda url: html, parse=parse, notify=self.notify, live=True,
+                              now=NOW + timedelta(days=days))
+        self.assertEqual([t for t, _ in self.sent], ['Wishlist at your price: Synthetic vacuum'] * 2)
+        self.assertIn('Reminder', self.sent[1][1])

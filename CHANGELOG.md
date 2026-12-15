@@ -2,6 +2,15 @@
 
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Added
+
+- **Remind me of an unchanged deal after … days**, an optional setting on each Auto-buy product
+  (`repeat_after_days`, 1–365). Alerts still come once per deal; with a number here, a deal that is still on is
+  announced again after that many days, marked "Reminder: unchanged since …". It applies to voucher, resealed,
+  Wishlist-at-your-price and Alert me alerts. Left empty, nothing changes.
+
 ## 0.4.2 (2026-12-15)
 
 ### Changed

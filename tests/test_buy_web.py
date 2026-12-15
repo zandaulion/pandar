@@ -166,5 +166,16 @@ class PromotionWebTests(BuyWebTests):
         self.assertNotIn('max_unit_price_ron', json.loads(self.targets.read_text())['targets'][0])
         self.assertEqual(self.write('POST', f"/api/buy/targets/{stored['id']}", {'vouchers': 'yes'})[0], 400)
 
+    def test_reminder_days_round_trip(self):
+        status, _, body = self.write('POST', '/api/buy/targets', {**TARGET, 'repeat_after_days': 30})
+        self.assertEqual(status, 201, body)
+        stored = json.loads(self.targets.read_text())['targets'][0]
+        self.assertEqual(stored['repeat_after_days'], 30)
+        self.assertEqual(json.loads(body)['targets'][0]['repeat_after_days'], 30)
+        for bad in (0, 400, 2.5, 'soon', True):
+            self.assertEqual(self.write('POST', f"/api/buy/targets/{stored['id']}", {'repeat_after_days': bad})[0], 400, bad)
+        self.assertEqual(self.write('POST', f"/api/buy/targets/{stored['id']}", {'repeat_after_days': ''})[0], 200)
+        self.assertNotIn('repeat_after_days', json.loads(self.targets.read_text())['targets'][0])
+
 if __name__ == '__main__':
     unittest.main()

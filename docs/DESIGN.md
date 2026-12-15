@@ -48,6 +48,11 @@ challenge, never retries through one and never switches to another browser or ro
   per pack and per unit; when that meets `max_price_ron` and `max_unit_price_ron`, it alerts. Vouchers never trigger
   the cart: their real conditions (caps, one-time use, Genius) are not all on the page.
 
+- **Alerts come once per deal.** An alert is repeated only when the price (or the per-pack price after a voucher)
+  drops below the one already announced. With `repeat_after_days`, a deal that is still on is announced again after
+  that many days, marked "Reminder: unchanged since …", and the count starts over. It covers voucher, resealed,
+  Wishlist-at-your-price and Alert me alerts; "new low" alerts only exist when the price changes, so they never repeat.
+
 Every reading goes into `price_history`, including rejected offers, so the history shows what was actually
 seen. The fast loop writes a row only when a price or stock changes, or hourly.
 

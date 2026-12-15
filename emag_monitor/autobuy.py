@@ -71,6 +71,9 @@ def validate(target, zone):
     unit_limit = target.get('max_unit_price_ron')
     if unit_limit is not None and (isinstance(unit_limit, bool) or not isinstance(unit_limit, (int, float)) or not 0 < unit_limit < 100_000):
         raise TargetError(f'{ident}: max_unit_price_ron must be a positive number.')
+    repeat = target.get('repeat_after_days')
+    if repeat is not None and (isinstance(repeat, bool) or not isinstance(repeat, int) or not 1 <= repeat <= 365):
+        raise TargetError(f'{ident}: repeat_after_days must be a whole number of days between 1 and 365.')
     vouchers = target.get('vouchers', False)
     if not isinstance(vouchers, bool):
         raise TargetError(f'{ident}: vouchers must be true or false.')
@@ -92,7 +95,8 @@ def validate(target, zone):
             'mode': target.get('mode', 'notify'), 'enabled': target.get('enabled', True) is True,
             'armed_from': start, 'armed_until': end, 'resealed': resealed, 'resealed_max_price_ron': None if resealed_limit is None else float(resealed_limit),
             'slow_check': slow, 'interval_minutes': interval,
-            'max_unit_price_ron': None if unit_limit is None else float(unit_limit), 'vouchers': vouchers}
+            'max_unit_price_ron': None if unit_limit is None else float(unit_limit), 'vouchers': vouchers,
+            'repeat_after_days': repeat}
 
 
 def private_file(config):
@@ -191,6 +195,27 @@ def last(db, target, actions):
                       (arm_key(target), *actions)).fetchone()
 
 
+def reminder(db, target, action, detail=None, now=None):
+    """With repeat_after_days set, a deal announced that many days ago may be announced again even though nothing changed.
+
+    Returns the note to append ('Reminder: …') when the latest matching alert is old enough, else None."""
+    days = target.get('repeat_after_days')
+    if not days:
+        return None
+    query = 'SELECT MAX(created) FROM buy_events WHERE arm_key=? AND action=?'
+    args = [arm_key(target), action]
+    if detail is not None:
+        query += ' AND detail=?'
+        args.append(detail)
+    latest = db.execute(query, args).fetchone()[0]
+    if latest is None:
+        return None
+    when = datetime.fromisoformat(latest)
+    if (now or datetime.now(timezone.utc)) - when < timedelta(days=days):
+        return None
+    return f'Reminder: unchanged since {when.strftime("%d.%m.%Y")}, the last alert.'
+
+
 def carts_since(db, since):
     return db.execute("SELECT COUNT(*) FROM buy_events WHERE action='carted' AND created>=?", (since.isoformat(),)).fetchone()[0]
 
@@ -277,13 +302,16 @@ def voucher_alert(config, db, target, offer, summary, unit_name, *, notify, now)
         key = hashlib.sha256(item['text'].encode()).hexdigest()[:16]
         previous = db.execute("SELECT MIN(price) FROM buy_events WHERE arm_key=? AND action='voucher_notified' AND detail=?",
                               (arm_key(target), key)).fetchone()[0]
+        note = None
         if previous is not None and estimate['per_pack'] >= previous:
-            continue
+            note = reminder(db, target, 'voucher_notified', key, now)
+            if note is None:
+                continue
         unit = f", {estimate['per_unit']:.2f} RON per {unit_name}" if estimate['per_unit'] is not None else ''
         notify(config, f"With a voucher: {target['label']} at {estimate['per_pack']:.2f} RON",
                f"{item['text']}\n{estimate['packs']} × {offer['price']:.2f} = {estimate['total']:.2f} RON → {estimate['paid']:.2f} RON"
                f" after the voucher ({estimate['per_pack']:.2f} per pack{unit}).\nAn estimate: check the cart in the eMAG app;"
-               " nothing was added.", target['product_url'], priority=4)
+               " nothing was added." + (f"\n{note}" if note else ''), target['product_url'], priority=4)
         log(db, target, 'voucher_notified', {'price': estimate['per_pack'], 'seller': offer['seller']}, key, now)
         sent += 1
     return sent
@@ -317,11 +345,15 @@ def resealed_alert(config, db, target, resealed, new_offer, *, notify, now):
             continue
         previous = db.execute("SELECT MIN(price) FROM buy_events WHERE arm_key=? AND action='resealed_notified' AND detail=?",
                               (arm_key(target), offer['offer_id'])).fetchone()[0]
+        note = None
         if previous is not None and offer['price'] >= previous:
-            continue
+            note = reminder(db, target, 'resealed_notified', offer['offer_id'], now)
+            if note is None:
+                continue
         new = f", new {new_offer['price']:.2f}" if new_offer else ''
         notify(config, f"Resealed: {target['label']} at {offer['price']:.2f} RON{new}",
-               f"{offer['grade'] or 'Grade not shown'}. Seller {offer['seller']} (limit {target['resealed_max_price_ron']:.2f}).",
+               f"{offer['grade'] or 'Grade not shown'}. Seller {offer['seller']} (limit {target['resealed_max_price_ron']:.2f})."
+               + (f"\n{note}" if note else ''),
                target['product_url'] + '#resigilate', priority=4)
         log(db, target, 'resealed_notified', offer, offer['offer_id'], now)
         sent.append(offer['offer_id'])
@@ -366,9 +398,13 @@ def act(config, db, target, offer, *, cart, notify, now, prepare=None, confirm_o
     if done and done[1] == 'carted':
         return 'already_carted'
     previous = last(db, target, ('notified',))
+    note = None
     if previous and previous[0] is not None and offer['price'] >= previous[0]:
-        return 'already_notified'
-    notify(config, f'Buy now: {label}', f"{offer['name']}\n{price} ({limit}), seller {offer['seller']}.", target['product_url'], priority=5)
+        note = reminder(db, target, 'notified', None, now)
+        if note is None:
+            return 'already_notified'
+    notify(config, f'Buy now: {label}', f"{offer['name']}\n{price} ({limit}), seller {offer['seller']}." + (f"\n{note}" if note else ''),
+           target['product_url'], priority=5)
     log(db, target, 'notified', offer, None, now)
     return 'notified'
 
@@ -477,9 +513,14 @@ def slow_once(config, db, target, *, fetch, parse, notify, live, now=None, promo
         else:
             due = previous is None or previous[0] is None or offer['price'] < previous[0]
             title, detail = f"Wishlist at your price: {target['label']}", f"limit {target['max_price_ron']:.2f}"
+        note = None
+        if not due and target['max_price_ron'] is not None:
+            note = reminder(db, target, 'wishlist_notified', None, now)
+            due = note is not None
         if due:
             notify(config, title, f"{offer['name']}\n{offer['price']:.2f} RON ({detail}), seller {offer['seller']}.\n"
-                   'On the wishlist, so nothing was added to the cart. Choose a Buy status in Pândar to buy.', target['product_url'], priority=3)
+                   'On the wishlist, so nothing was added to the cart. Choose a Buy status in Pândar to buy.' + (f"\n{note}" if note else ''),
+                   target['product_url'], priority=3)
             log(db, target, 'wishlist_notified', offer, None, now)
             outcome = 'wishlist alert sent'
     if live and resealed:
