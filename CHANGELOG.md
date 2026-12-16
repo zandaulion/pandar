@@ -11,6 +11,11 @@ All notable changes are listed here. The project follows [Semantic Versioning](h
   announced again after that many days, marked "Reminder: unchanged since …". It applies to voucher, resealed,
   Wishlist-at-your-price and Alert me alerts. Left empty, nothing changes.
 
+### Changed
+
+- **Hide** now also stops a product's category alerts: hiding means not interested. The product is still scanned
+  and its price history kept, so **Show again** brings the alerts back. Auto-buy products keep their own alerts.
+
 ## 0.4.2 (2026-12-15)
 
 ### Changed

@@ -389,6 +389,13 @@ def scan(config, db, args, *, stop_on_access_failure=False, propagate_transient=
     return scan_offers(config, db, args, stop_on_access_failure=stop_on_access_failure,propagate_transient=propagate_transient)
 
 
+def hidden_product(config, offer):
+    """Hidden in Explore means not interested: the product is still recorded, but its category alerts stop."""
+    from .hidden import read
+    from .history import product_identity
+    return product_identity(offer['url']) in read(config)
+
+
 def process_offer(config, db, args, watch, offer):
     """Apply the same baseline and notification rules to every discovery source."""
     key = identity(offer)
@@ -402,7 +409,7 @@ def process_offer(config, db, args, watch, offer):
     db.commit()
     last = db.execute('SELECT price FROM alerts WHERE watch=? AND key=?', (watch['id'], key)).fetchone()
     sent = False
-    if not reason and args.notify and (not last or offer['price'] < last[0]):
+    if not reason and args.notify and (not last or offer['price'] < last[0]) and not hidden_product(config, offer):
         notify(config, watch['label'], f"{offer['name']} — {offer['price']:.2f} RON\nSeller: {offer['seller'] or 'unconfirmed'}", offer['url'])
         db.execute('INSERT OR REPLACE INTO alerts VALUES (?,?,?)', (watch['id'], key, offer['price']))
         db.commit()

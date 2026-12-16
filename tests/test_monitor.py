@@ -1,5 +1,6 @@
 import copy
 import json
+import tempfile
 import unittest
 from contextlib import closing
 from pathlib import Path
@@ -19,6 +20,9 @@ class MonitorTests(unittest.TestCase):
         self.html = (ROOT / 'tests/gen5-observed.html').read_text()
         self.offer = parse(self.html, 'https://www.emag.ro/')[0][0]
         self.watch = self.config['watches'][0]
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.config['monitoring']['hidden_products_file'] = str(Path(self.tmp.name) / 'hidden.json')
 
     def test_observed_offer_is_out_of_stock(self):
         self.assertEqual(self.offer['price'], 6029.99)
@@ -81,6 +85,21 @@ class MonitorTests(unittest.TestCase):
             offer['price'] = 3900
             scan(self.config, db, args)
             self.assertEqual(send.call_count, 2)
+
+    def test_hidden_products_are_recorded_but_not_alerted(self):
+        from emag_monitor import hidden
+        from emag_monitor.history import product_identity
+        offer = copy.deepcopy(self.offer)
+        offer.update(stock='InStock', price=4000)
+        hidden.change(self.config, product_identity(offer['url']), True, 'Synthetic')
+        args = SimpleNamespace(watch_id='dyson-gen5', html=None, limit=3, notify=True, backend='http')
+        with closing(database(':memory:')) as db, patch('emag_monitor.__main__.fetch', return_value='html'), patch('emag_monitor.__main__.parse', return_value=([offer], [])), patch('emag_monitor.__main__.notify') as send, patch('builtins.print'):
+            self.assertEqual(scan(self.config, db, args), 0)
+            send.assert_not_called()
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM price_history').fetchone()[0], 1)
+            hidden.change(self.config, product_identity(offer['url']), False)  # Show again: alerts resume
+            scan(self.config, db, args)
+            self.assertEqual(send.call_count, 1)
 
     def test_failed_delivery_remains_retryable(self):
         self.offer.update(stock='InStock', price=4000)

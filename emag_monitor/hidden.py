@@ -1,4 +1,4 @@
-"""Products hidden from the dashboard's Explore view. Display only: scans and alerts are unaffected."""
+"""Products hidden from the dashboard's Explore view. They are still scanned and recorded, but category alerts skip them."""
 import json
 from datetime import datetime, timezone
 from pathlib import Path
